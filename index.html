@@ -198,6 +198,15 @@ td small{display:block;color:var(--sub);font-size:10.5px}
 .sheet h3{font-size:17px;color:var(--navy);margin-bottom:4px}
 .full{position:absolute;inset:0;background:#fff;z-index:30;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px 30px}
 .full[hidden]{display:none}
+/* 主治医に見せる画面・相手から見える画面：右から送る。閉じるときは右へ戻す */
+.full.in{animation:fullIn .26s cubic-bezier(.2,.8,.2,1) both}
+.full.out{animation:fullOut .22s ease both}
+@keyframes fullIn{from{transform:translateX(100%)}}
+@keyframes fullOut{to{transform:translateX(100%)}}
+/* 歩数のリング：画面に入ったときに一度だけ伸びる */
+.ringwait{stroke-dasharray:0 var(--c)}
+.ringgrow{animation:ringGrow .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ringGrow{from{stroke-dasharray:0 var(--c)}}
 .rest{position:absolute;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
 .rest[hidden]{display:none}
 .rest{opacity:0;transition:opacity .3s ease}
@@ -487,7 +496,7 @@ function renderToday(){
     <div style="margin-top:8px;font-size:12px;color:var(--sub)">呼吸数（回/分）　ふだんの平均 ${f1(USUAL.srr)}</div>${rangeBars(t.sl.resp.bins,"#3aa9d8",Math.min(...t.sl.resp.bins.map(b=>b[0]))-1,Math.max(...t.sl.resp.bins.map(b=>b[1]))+1)}
     <div class="hl"><span>${t.sl.bed}</span><span>${t.sl.wake}</span></div></section>
   <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--step-bg);color:var(--step)">${I.foot}</span>きょうの歩数</div><button class="more" onclick="go('body','steps')">4か月を見る ›</button></div>
-    <div style="display:flex;align-items:center;gap:16px"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step-bg)" stroke-width="7"/><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 32 32)"/></svg>
+    <div style="display:flex;align-items:center;gap:16px"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step-bg)" stroke-width="7"/><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 32 32)"${ringOnce()} style="--c:${C}"/></svg>
     <div><div class="big num">${fmt(t.steps)}</div><div class="meta">ふだん ${fmt(USUAL.steps)}歩　09時まで</div></div></div>
     <div class="hours" aria-hidden="true">${hours}</div><div class="hl"><span>0時</span><span>12時</span><span>23時</span></div></section>
   <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--hrv-bg);color:var(--hrv)">${I.pulse}</span>心拍</div><button class="more" onclick="go('body','rhr')">4か月を見る ›</button></div>
@@ -661,8 +670,8 @@ function openShow(){
   const el=document.getElementById("show");
   el.innerHTML=`<div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（14日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
-   <button class="btn p" style="margin-top:16px" onclick="document.getElementById('show').hidden=true">閉じる</button>`;
-  el.hidden=false;el.scrollTop=0;
+   <button class="btn p" style="margin-top:16px" onclick="closeShow()">閉じる</button>`;
+  fullIn(el);
 }
 
 /* ===== 画面：設定（家族・支援者との共有） ===== */
@@ -705,7 +714,8 @@ function openPerson(i){
   layerIn(document.getElementById("personOv"));
 }
 function closePerson(){layerOut(document.getElementById("personOv"))}
-function closeShow(){document.getElementById("show").hidden=true}
+function fullIn(el){clearTimeout(el._t);el.classList.remove("out","in");el.hidden=false;el.scrollTop=0;if(!RM.matches){void el.offsetWidth;el.classList.add("in")}}
+function closeShow(){const el=document.getElementById("show");clearTimeout(el._t);el.classList.remove("in");if(RM.matches){el.hidden=true;return}el.classList.add("out");el._t=setTimeout(()=>{el.hidden=true;el.classList.remove("out")},230)}
 function previewPerson(){
   const p=state.people[state.pi];closePerson();
   const el=document.getElementById("show"),from=di(PREV_VISIT)+1,S=sections(reportData());
@@ -719,8 +729,8 @@ function previewPerson(){
   el.innerHTML=`<div class="viewbar">${esc(p.name)}から見える画面</div>
    <div class="rep-h"><h2>共有されている記録</h2><p>${md(days[from].date)}〜${md(TODAY)}　本人が選んだ範囲だけを表示しています</p></div>
    ${p.on?(parts.join("")||'<p class="hint" style="margin-top:12px">見せる項目が選ばれていません。</p>'):'<p class="hint" style="margin-top:12px">いまは共有を止めています。相手には何も表示されません。</p>'}
-   <button class="btn p" style="margin-top:16px" onclick="closeShow();openPerson(state.pi)">設定に戻る</button>`;
-  el.hidden=false;el.scrollTop=0;
+   <button class="btn p" style="margin-top:16px" onclick="closeShow();setTimeout(()=>openPerson(state.pi),RM.matches?0:240)">設定に戻る</button>`;
+  fullIn(el);
 }
 
 /* ===== 状態と操作 ===== */
@@ -730,6 +740,10 @@ const state={people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",mont
 const TABS=[["today","きょう"],["body","からだ"],["cal","カレンダー"],["rep","レポート"],["set","設定"]];
 const RENDER={today:renderToday,body:renderBody,cal:renderCal,rep:renderRep,set:renderSet};
 function renderTabs(){document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" ${state.tab===k?'aria-current="page"':""} onclick="go('${k}')">${I[k]}${l}</button>`).join("")}
+/* 歩数のリングは最初に開いたときだけ伸ばす */
+let ringShown=false;
+function ringOnce(){if(ringShown||RM.matches||!("IntersectionObserver"in window))return"";ringShown=true;setTimeout(watchRing,0);return' class="ringwait"'}
+function watchRing(){const c=document.querySelector(".ringwait");if(!c)return;const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();c.classList.remove("ringwait");c.classList.add("ringgrow")}},{threshold:.6});io.observe(c)}
 /* 動きの共通部品：reduced-motion や未対応のブラウザでは動きなしで切り替える */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");
 let booted=false;
