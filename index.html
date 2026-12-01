@@ -52,6 +52,12 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 .dow{font-size:13px;color:var(--sub);margin-top:2px}
 .chips{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 10px}
+/* 最終同期：押すと矢印が回り、時刻が今の時刻に変わる */
+button.chip{cursor:pointer}
+.chip.syncing svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chip b.fresh{animation:fresh .6s ease}
+@keyframes fresh{from{color:var(--step)}}
 .datalabel{font-size:11.5px;color:var(--sub);margin:-6px 4px 12px}
 .h1{font-size:24px;font-weight:700;color:var(--navy);margin:4px 4px 14px}
 
@@ -265,7 +271,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     <div class="en">KUHAKU KARTE</div>
     <h1>空白カルテ</h1>
     <p>記録できなかった日も、診察で使える情報として残す。精神疾患で通院する人のための記録アプリです。</p>
-    <p class="note">このデモは開発者自身の生活をもとにしたデータで動いています。入力した内容は保存しません。表示中の日付は2026年11月30日（診察日）です。</p>
+    <p class="note">このデモは開発者自身の生活をもとにしたデータで動いています。入力した内容は保存しません。表示中の日付は<span id="asideDate"></span>（診察日）です。</p>
   </div>
 
   <div class="phone" id="phone">
@@ -278,7 +284,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     <nav class="tabs" id="tabs" aria-label="画面の切り替え"></nav>
 
     <div class="rest" id="rest" hidden>
-      <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="73.5"/></svg><b>11/30</b></div>
+      <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="73.5"/></svg><b id="restDate">11/30</b></div>
       <h2>「書かない」を<br>受け取りました。</h2>
       <p>今日は記録しないことを選んだ日として残ります。<br>理由は要りません。<br><br>眠りや歩数は端末が預かっています。<br>残したくなったら、ここに戻ってきてください。</p>
       <button class="btn g" style="margin-top:24px;width:auto" onclick="closeRest()">閉じる</button>
@@ -315,6 +321,18 @@ const RAW = {"meta":{"title":"空白カルテ デモ用データ","label":"開�
 const MOODS=["かなりつらい","すこしつらい","ふつう","すこしいい","いい"];
 const WDAY=["日","月","火","水","木","金","土"];
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+/* デモ用：URLの ?today=YYYY-MM-DD で「今日」を変える。データ全体を同じ日数だけずらす */
+const DATA_TODAY=RAW.meta.today,DEMO_DEFAULT="2026-12-04",DEMO_MIN="2026-11-30",DEMO_MAX="2026-12-31";
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+(function(){
+  let q=null;try{q=new URLSearchParams(location.search).get("today")}catch(e){}
+  if(!q||!/^\d{4}-\d{2}-\d{2}$/.test(q)||q<DEMO_MIN||q>DEMO_MAX)q=DEMO_DEFAULT;
+  if(q===DATA_TODAY)return;
+  const off=Math.round((pd(q)-pd(DATA_TODAY))/864e5);
+  const sh=s=>{const d=pd(s);d.setDate(d.getDate()+off);return ymd(d)};
+  RAW.meta.period=RAW.meta.period.map(sh);RAW.meta.today=sh(RAW.meta.today);RAW.meta.previous_visit=sh(RAW.meta.previous_visit);
+  RAW.days.forEach(x=>x.date=sh(x.date));
+})();
 const START=pd(RAW.meta.period[0]), TODAY=pd(RAW.meta.today), PREV_VISIT=pd(RAW.meta.previous_visit);
 const DAYMS=864e5;
 const di=d=>Math.round((d-START)/DAYMS);
@@ -481,7 +499,7 @@ function renderToday(){
    :`<div class="done">${mk(t.status)}<div><div class="title2">${t.status==="rec"?`今日は「${MOODS[t.mood]}」で残しました`:"今日は書かないことを選びました"}</div>${t.word?`<p class="hint" style="margin-top:2px">「${esc(t.word)}」</p>`:""}</div></div><button class="btn g" style="margin-top:6px" onclick="undoToday()">選び直す</button>`;
   document.getElementById("s-today").innerHTML=`
   <div class="top"><div><div class="date">${md(t.date)}</div><div class="dow">${WDAY[t.date.getDay()]}曜日</div></div>
-    <div class="chips"><span class="chip">${I.sync}最終同期 <b>09:12</b></span></div></div>
+    <div class="chips"><button class="chip" id="syncChip" onclick="syncNow()" aria-label="今すぐ同期する">${I.sync}<span id="syncLab">最終同期</span> <b id="syncTime">${hm(state.syncAt)}</b></button></div></div>
   <p class="datalabel">${LABEL}で表示しています</p>
   <div class="banner"><div style="flex:1"><b>今日は診察日です</b><span>前回（${md(PREV_VISIT)}）からの14日分をまとめてあります</span></div><button class="btn-w" onclick="go('rep')">レポートを読む</button></div>
   <section class="card" id="recCard">${recCard}</section>
@@ -691,8 +709,12 @@ function renderSet(){
   </section>
   <section class="card set"><div class="title2" style="margin-bottom:4px">データ</div>
     <div class="row">ヘルスケアとの連携<span class="v">デモでは使いません</span></div>
-    <div class="row">表示中のデータ<span class="v">${LABEL}（3月〜11月）</span></div>
+    <div class="row">表示中のデータ<span class="v">${LABEL}（${START.getMonth()+1}月〜${TODAY.getMonth()+1}月）</span></div>
     <div class="row">次の診察日<span class="v">${md(TODAY)}</span></div></section>
+  <section class="card set"><div class="title2" style="margin-bottom:2px">デモの日付</div>
+    <p class="hint">デモ用の設定です。選んだ日が「今日（診察日）」になるように、データ全体の日付をずらして表示します。</p>
+    <div class="row">今日の日付<input type="date" class="pin" style="width:auto;margin:0 0 0 auto" value="${ymd(TODAY)}" min="${DEMO_MIN}" max="${DEMO_MAX}" onchange="setDemoDate(this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn o" style="margin:0;flex:1;padding:10px;font-size:13px" onclick="setDemoDate(ymd(new Date()))">端末の今日に合わせる</button><button class="btn o" style="margin:0;flex:1;padding:10px;font-size:13px" onclick="setDemoDate(DEMO_DEFAULT)">12月4日に戻す</button></div></section>
   <section class="card"><div class="title2">このデモについて</div>
     <p class="hint" style="margin-top:6px">空白カルテのデモです。${LABEL}で動いています。入力した内容や共有の設定は保存せず、ページを開き直すと元に戻ります。実際に相手へ送ることはしません。</p>
     <p class="hint" style="margin-top:6px">医療機器ではありません。診断・評価・治療の提案は行いません。</p>
@@ -735,11 +757,35 @@ function previewPerson(){
 
 /* ===== 状態と操作 ===== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ASKS0=["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
-const state={people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:TODAY.getMonth(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
+const ASKS0=(()=>{if(RAW.meta.today===DATA_TODAY)return["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
+  /* 日付をずらしたときは、空白の時期に合わせて言い方を変える */
+  const g=GAPS.filter(x=>x.s>=TI-30).pop(),d=g?days[g.s].date:TODAY;
+  return["夜中に何度も目が覚めていた",`${d.getMonth()+1}月${d.getDate()>=15?"後半":"前半"}はほとんど外に出られなかった`,"ここ数日は少し外に出られている"]})();
+const state={syncAt:new Date(),people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:calMonth0(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
 const TABS=[["today","きょう"],["body","からだ"],["cal","カレンダー"],["rep","レポート"],["set","設定"]];
 const RENDER={today:renderToday,body:renderBody,cal:renderCal,rep:renderRep,set:renderSet};
 function renderTabs(){document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" ${state.tab===k?'aria-current="page"':""} onclick="go('${k}')">${I[k]}${l}</button>`).join("")}
+/* 最終同期：ページを開いた時刻から始め、押すと今の時刻に更新する */
+const hm=d=>`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+function syncNow(){
+  const c=document.getElementById("syncChip");if(!c||c.classList.contains("syncing"))return;
+  c.classList.add("syncing");document.getElementById("syncLab").textContent="同期中";
+  setTimeout(()=>{
+    state.syncAt=new Date();const el=document.getElementById("syncChip");if(!el)return;
+    el.classList.remove("syncing");document.getElementById("syncLab").textContent="最終同期";
+    const b=document.getElementById("syncTime");b.textContent=hm(state.syncAt);b.classList.remove("fresh");void b.offsetWidth;b.classList.add("fresh");
+    toast("同期しました");
+  },RM.matches?300:900);
+}
+/* カレンダーを開いたときの月：直近30日以内に空白があれば、その空白が始まった月にする */
+function calMonth0(){const g=GAPS.filter(x=>x.s>=TI-30).pop();return g?days[g.s].date.getMonth():TODAY.getMonth()}
+/* デモの日付を変える：URLに入れて読み込み直す（保存はしない） */
+function setDemoDate(v){
+  if(!v)return;if(v<DEMO_MIN)v=DEMO_MIN;if(v>DEMO_MAX)v=DEMO_MAX;
+  const u=new URL(location.href);if(v===DEMO_DEFAULT)u.searchParams.delete("today");else u.searchParams.set("today",v);
+  if(u.href===location.href){toast("この日付で表示しています");return}
+  location.href=u.href;
+}
 /* 歩数のリングは最初に開いたときだけ伸ばす */
 let ringShown=false;
 function ringOnce(){if(ringShown||RM.matches||!("IntersectionObserver"in window))return"";ringShown=true;setTimeout(watchRing,0);return' class="ringwait"'}
@@ -782,8 +828,10 @@ function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS
 function closeRest(){renderToday();layerOut(document.getElementById("rest"))}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
-function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=TODAY.getMonth();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
+function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
 let tt;function toast(m){const el=document.getElementById("toast");el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),1600)}
+{const a=document.getElementById("asideDate");if(a)a.textContent=`${TODAY.getFullYear()}年${md(TODAY)}`}
+document.getElementById("restDate").textContent=mds(TODAY);
 go("today");booted=true;
 </script>
 </body>
