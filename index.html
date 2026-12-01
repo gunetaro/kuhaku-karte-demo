@@ -375,7 +375,7 @@ function lineChart({from,to,key,color,light,min,max,h=110,ticks,showMA=true,labe
   for(const g of GAPS){if(g.e<from||g.s>to)continue;const a=x(Math.max(g.s,from))-3,b=x(Math.min(g.e,to))+3;o+=`<rect x="${a}" y="${P.t}" width="${b-a}" height="${h-P.t-P.b}" fill="var(--band)"/>`}
   for(const t of ticks){o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(t)}" y2="${y(t)}" stroke="#eceef4"/><text x="${P.l-5}" y="${y(t)+3.5}" font-size="9" fill="#9aa0b2" text-anchor="end">${t>=1000?t/1000+"千":t}</text>`}
   const pts=(arr)=>arr.map((v,k)=>v==null?null:`${x(from+k).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(" ");
-  o+=`<polyline points="${pts(vals)}" fill="none" stroke="${light}" stroke-width="1.2"/>`;
+  o+=`<polyline points="${pts(vals)}" fill="none" stroke="${light}" stroke-width="${n>40?1:1.2}"${n>40?' opacity=".55"':""}/>`;
   if(showMA){const s0=Math.max(0,from-6);o+=`<polyline points="${pts(ma(days.slice(s0,to+1).map(get)).slice(from-s0))}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>`}
   else o+=vals.map((v,k)=>v==null?"":`<circle cx="${x(from+k)}" cy="${y(v)}" r="2.6" fill="${color}"/>`).join("");
   // 月または日付の目盛り
@@ -387,8 +387,38 @@ function statusStrip(from,to){
   let o=`<svg class="ch" viewBox="0 0 ${W} 34" role="img" aria-label="記録の有無">`;
   for(const g of GAPS){if(g.e<from||g.s>to)continue;const a=x(Math.max(g.s,from))-3,b=x(Math.min(g.e,to))+3;o+=`<rect x="${a}" y="0" width="${b-a}" height="34" fill="var(--band)"/>`}
   o+=`<text x="${P.l-5}" y="12" font-size="9" fill="#9aa0b2" text-anchor="end">記録</text><text x="${P.l-5}" y="28" font-size="9" fill="#9aa0b2" text-anchor="end">書かない</text>`;
-  const w=n>40?1.4:4;
-  for(let i=from;i<=to;i++){const s=days[i].status;if(s==="rec")o+=`<rect x="${x(i)-w/2}" y="4" width="${w}" height="11" rx="1" fill="var(--navy)"/>`;if(s==="skip")o+=`<circle cx="${x(i)}" cy="25" r="${n>40?2:3.2}" fill="var(--skip)"/>`}
+  const sp=(W-P.l-P.r)/Math.max(1,n-1),w=n>40?sp+.3:4;
+  for(let i=from;i<=to;i++){const s=days[i].status;if(s==="rec")o+=`<rect x="${x(i)-w/2}" y="4" width="${w}" height="11" rx="${n>40?0:1}" fill="var(--navy)"${n>40?' opacity=".8"':""}/>`;if(s==="skip")o+=n>40?`<rect x="${x(i)-w/2}" y="21" width="${w}" height="8" fill="var(--skip)" opacity=".8"/>`:`<circle cx="${x(i)}" cy="25" r="3.2" fill="var(--skip)"/>`}
+  return o+"</svg>";
+}
+/* 長い期間の記録の有無：1週ごとに、記録した・書かない・記録がないの日数を積み上げる */
+function weekStrip(from,to){
+  const W=340,P={l:40,r:6},H=40,wk=[];for(let e=to;e>=from;e-=7)wk.unshift([Math.max(from,e-6),e]);
+  const cw=(W-P.l-P.r)/wk.length;
+  let o=`<svg class="ch" viewBox="0 0 ${W} ${H+16}" role="img" aria-label="1週ごとの記録の有無">`;
+  wk.forEach(([a,b],k)=>{
+    const c={rec:0,skip:0,none:0};for(let i=a;i<=b;i++){const s=days[i].status;if(c[s]!=null)c[s]++}
+    const n=b-a+1,x=P.l+k*cw+.8,w=cw-1.6;let y=H;
+    [["rec","var(--navy)"],["skip","var(--skip)"],["none","#d5d9e6"]].forEach(([s,col])=>{const hh=c[s]/7*H;y-=hh;if(hh>0)o+=`<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${col}"/>`});
+    const d=days[a].date;if(k===0||days[a].date.getMonth()!==days[Math.max(from,a-7)].date.getMonth()&&k>0)o+=`<text x="${x}" y="${H+12}" font-size="8.5" fill="#9aa0b2">${d.getMonth()+1}月</text>`;
+  });
+  return o+"</svg>";
+}
+/* 長い期間の眠った時間帯：寝た時刻と起きた時刻の7日の中央値を帯にする */
+function sleepBand(from,to,h=200){
+  const W=340,P={l:36,r:6,t:6,b:18},n=to-from+1,x=i=>P.l+(i-from+.5)*(W-P.l-P.r)/n,y=m=>P.t+m/1440*(h-P.t-P.b);
+  const tm=s=>{const[a,b]=s.split(":").map(Number);return(a*60+b-1080+1440)%1440};
+  const raw=[];for(let i=from;i<=to;i++)raw.push([tm(days[i].sl.bed),tm(days[i].sl.wake)]);
+  const sm=k=>raw.map((_,i)=>median(raw.slice(Math.max(0,i-3),i+4).map(v=>v[k])));
+  const b=sm(0),w=sm(1);
+  let o=`<svg class="ch" viewBox="0 0 ${W} ${h}" role="img" aria-label="眠った時間帯（7日の中央値）">`;
+  for(const g of GAPS){if(g.e<from||g.s>to)continue;const a=x(Math.max(g.s,from))-2,c=x(Math.min(g.e,to))+2;o+=`<rect x="${a}" y="${P.t}" width="${c-a}" height="${h-P.t-P.b}" fill="var(--band)"/>`}
+  [[240,"22時"],[480,"2時"],[720,"6時"],[960,"10時"],[1200,"14時"]].forEach(([m,l])=>{o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(m)}" y2="${y(m)}" stroke="#eceef4"/><text x="${P.l-5}" y="${y(m)+3.5}" font-size="9" fill="#9aa0b2" text-anchor="end">${l}</text>`});
+  raw.forEach(([s,e],k)=>{if(e>s)o+=`<line x1="${x(from+k)}" x2="${x(from+k)}" y1="${y(s)}" y2="${y(e)}" stroke="var(--sleep-l)" stroke-width="${Math.max(.8,(W-P.l-P.r)/n*.6)}" opacity=".45"/>`});
+  const top=b.map((v,k)=>`${x(from+k).toFixed(1)},${y(v).toFixed(1)}`),bot=w.map((v,k)=>`${x(from+k).toFixed(1)},${y(v).toFixed(1)}`).reverse();
+  o+=`<polygon points="${top.join(" ")} ${bot.join(" ")}" fill="var(--sleep)" opacity=".28"/>`;
+  o+=`<polyline points="${top.join(" ")}" fill="none" stroke="var(--sleep)" stroke-width="2"/><polyline points="${bot.slice().reverse().join(" ")}" fill="none" stroke="var(--sleep)" stroke-width="2" stroke-dasharray="4 3"/>`;
+  for(let i=from;i<=to;i++){const d=days[i].date;if(d.getDate()===1)o+=`<text x="${x(i)}" y="${h-4}" font-size="8.5" fill="#9aa0b2" text-anchor="start">${d.getMonth()+1}月</text>`}
   return o+"</svg>";
 }
 /* 眠った時間帯（縦の帯1本が1日。上が前日18:00、下が当日18:00） */
@@ -399,7 +429,8 @@ function sleepTimeline(from,to,h=230,dateLab){
   for(let i=from;i<=to;i++){
     const d=days[i],x0=P.l+(i-from)*cw+(n>40?0:cw*.18),w=n>40?Math.max(cw,1.2):cw*.64;
     if(GAPS.some(g=>i>=g.s&&i<=g.e))o+=`<rect x="${P.l+(i-from)*cw}" y="${P.t}" width="${cw+.3}" height="${h-P.t-P.b}" fill="var(--band)" opacity=".7"/>`;
-    for(const[s,e,st]of d.sl.segments)o+=`<rect x="${x0}" y="${y(s)}" width="${w}" height="${Math.max(.8,y(e)-y(s))}" fill="${STAGE[st][1]}"/>`;
+    if(n>40){for(const[s,e,st]of d.sl.segments)if(st!=="awake")o+=`<rect x="${P.l+(i-from)*cw}" y="${y(s)}" width="${cw+.35}" height="${Math.max(.8,y(e)-y(s))}" fill="var(--sleep)" opacity=".75"/>`}
+    else for(const[s,e,st]of d.sl.segments)o+=`<rect x="${x0}" y="${y(s)}" width="${w}" height="${Math.max(.8,y(e)-y(s))}" fill="${STAGE[st][1]}"/>`;
     const lab=dateLab?((i-from)%3===0?mds(d.date):null):n>40?(d.date.getDate()===1?`${d.date.getMonth()+1}月`:null):((i-from)%2===0||n<=8?(n<=8?WDAY[d.date.getDay()]:String(d.date.getDate())):null);
     if(lab)o+=`<text x="${n>40?x0:x0+w/2}" y="${h-4}" font-size="8.5" fill="#9aa0b2" text-anchor="${n>40?"start":"middle"}">${lab}</text>`;
   }
@@ -475,9 +506,9 @@ function renderBody(){
   document.getElementById("s-body").innerHTML=`
   <div class="h1">からだ</div>
   <div class="seg" role="group" aria-label="期間">${[["2w","この2週間"],["4m","4か月"],["all","全期間"]].map(([k,l])=>`<button aria-pressed="${state.range===k}" onclick="state.range='${k}';renderBody()">${l}</button>`).join("")}</div>
-  <section class="card"><div class="card-h"><div class="title2">記録の有無</div></div>${statusStrip(r[0],r[1])}
-    <div class="legend"><span><i style="width:14px;height:10px;background:var(--band);display:inline-block;border-radius:2px"></i>2日以上の空白</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--skip);display:inline-block"></i>書かない</span></div></section>
-  <section class="card" id="ch-timeline"><div class="card-h"><div class="title2">眠った時間帯</div><div class="more">${mds(days[r[0]].date)}〜${mds(days[r[1]].date)}</div></div>${sleepTimeline(r[0],r[1],longR?200:230)}${stageLegend()}<p class="note">縦の帯1本が1日です。上が夕方18時、下が翌日18時で、色のついたところが眠っていた時間です。</p></section>
+  <section class="card"><div class="card-h"><div class="title2">記録の有無</div></div>${longR?weekStrip(r[0],r[1]):statusStrip(r[0],r[1])}
+    ${longR?'<div class="legend"><span><i style="width:10px;height:10px;background:var(--navy);display:inline-block;border-radius:2px"></i>記録した</span><span><i style="width:10px;height:10px;background:var(--skip);display:inline-block;border-radius:2px"></i>書かない</span><span><i style="width:10px;height:10px;background:#d5d9e6;display:inline-block;border-radius:2px"></i>記録がない</span></div><p class="note">棒1本が1週間（7日）です。</p>':'<div class="legend"><span><i style="width:14px;height:10px;background:var(--band);display:inline-block;border-radius:2px"></i>2日以上の空白</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--skip);display:inline-block"></i>書かない</span></div>'}</section>
+  <section class="card" id="ch-timeline"><div class="card-h"><div class="title2">眠った時間帯</div><div class="more">${mds(days[r[0]].date)}〜${mds(days[r[1]].date)}</div></div>${longR?sleepBand(r[0],r[1]):sleepTimeline(r[0],r[1],230)}${longR?'<div class="legend"><span><i style="width:14px;height:0;border-top:2px solid var(--sleep);display:inline-block"></i>寝た時刻</span><span><i style="width:14px;height:0;border-top:2px dashed var(--sleep);display:inline-block"></i>起きた時刻</span></div><p class="note">上が夕方18時、下が翌日18時です。線は7日の中央値で、薄い縦線は日ごとの眠りです。灰色は2日以上の空白です。</p>':stageLegend()+'<p class="note">縦の帯1本が1日です。上が夕方18時、下が翌日18時で、色のついたところが眠っていた時間です。</p>'}</section>
   ${chart("sleep","睡眠時間","時間","var(--sleep)","var(--sleep-l)",2,10,[4,6,8],f1)}
   ${chart("wakes","中途覚醒","回","#ef8466","#f6c6b6",0,12,[0,5,10],f1)}
   ${chart("shr","睡眠中の心拍数（平均）","拍/分","#d8435f","#f3b7c3",50,90,[60,70,80],f1)}
