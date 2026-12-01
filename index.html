@@ -214,6 +214,23 @@ td small{display:block;color:var(--sub);font-size:10.5px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .set .row{font-size:14px}
 .set .v{margin-left:auto;font-size:12.5px;color:var(--sub)}
+/* 共有する相手 */
+.prow{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:0}
+.pmain{flex:1;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.pname{font-size:15px;font-weight:700;color:var(--navy)}
+.psub{font-size:12px;color:var(--sub);line-height:1.5}
+.sw{width:50px;height:30px;border-radius:99px;background:#d9dce6;position:relative;flex:none;transition:background .2s}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--navy)}
+.sw[aria-checked="true"] i{transform:translateX(20px)}
+.pin{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px;margin-top:4px;color:var(--ink);background:#fafbfd}
+.viewbar{margin:-20px -20px 14px;padding:calc(env(safe-area-inset-top,0px) + 10px) 20px 10px;background:var(--pale);color:var(--navy);font-size:12.5px;font-weight:700}
+/* 眠りと活動の表：見出しと幅を途中で折らない */
+table.lt th{white-space:nowrap;vertical-align:bottom}
+table.lt th span{display:block;font-size:10.5px;font-weight:500}
+table.lt td small{white-space:nowrap}
+table.lt td:first-child{width:27%}
 /* 動き：画面の切り替え（View Transitions） */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s;animation-timing-function:ease}
 /* カレンダー → 空白の前後の比較：右から送る。戻るは左へ */
@@ -266,6 +283,15 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
         <button class="btn p" onclick="openShow()">この範囲で見せる</button>
         <button class="btn o" disabled style="opacity:.45">PDFで渡す（デモでは使えません）</button>
         <button class="btn g" onclick="closeShare()">やめる</button>
+      </div>
+    </div>
+
+    <div class="ov" id="personOv" hidden onclick="if(event.target===this)closePerson()">
+      <div class="sheet" id="psheet" role="dialog" aria-labelledby="personT">
+        <div class="grab" id="pgrab"><h3 id="personT">見せる範囲</h3></div>
+        <div id="personBody"></div>
+        <button class="btn p" style="margin-top:10px" onclick="previewPerson()">相手から見える画面を確かめる</button>
+        <button class="btn g" onclick="closePerson()">閉じる</button>
       </div>
     </div>
 
@@ -366,7 +392,7 @@ function statusStrip(from,to){
   return o+"</svg>";
 }
 /* 眠った時間帯（縦の帯1本が1日。上が前日18:00、下が当日18:00） */
-function sleepTimeline(from,to,h=230){
+function sleepTimeline(from,to,h=230,dateLab){
   const W=340,P={l:36,r:6,t:6,b:18},n=to-from+1,cw=(W-P.l-P.r)/n,y=m=>P.t+m/1440*(h-P.t-P.b);
   let o=`<svg class="ch" viewBox="0 0 ${W} ${h}" role="img" aria-label="眠った時間帯">`;
   [[240,"22時"],[480,"2時"],[720,"6時"],[960,"10時"],[1200,"14時"]].forEach(([m,l])=>{o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(m)}" y2="${y(m)}" stroke="#eceef4"/><text x="${P.l-5}" y="${y(m)+3.5}" font-size="9" fill="#9aa0b2" text-anchor="end">${l}</text>`});
@@ -374,7 +400,7 @@ function sleepTimeline(from,to,h=230){
     const d=days[i],x0=P.l+(i-from)*cw+(n>40?0:cw*.18),w=n>40?Math.max(cw,1.2):cw*.64;
     if(GAPS.some(g=>i>=g.s&&i<=g.e))o+=`<rect x="${P.l+(i-from)*cw}" y="${P.t}" width="${cw+.3}" height="${h-P.t-P.b}" fill="var(--band)" opacity=".7"/>`;
     for(const[s,e,st]of d.sl.segments)o+=`<rect x="${x0}" y="${y(s)}" width="${w}" height="${Math.max(.8,y(e)-y(s))}" fill="${STAGE[st][1]}"/>`;
-    const lab=n>40?(d.date.getDate()===1?`${d.date.getMonth()+1}月`:null):((i-from)%2===0||n<=8?(n<=8?WDAY[d.date.getDay()]:String(d.date.getDate())):null);
+    const lab=dateLab?((i-from)%3===0?mds(d.date):null):n>40?(d.date.getDate()===1?`${d.date.getMonth()+1}月`:null):((i-from)%2===0||n<=8?(n<=8?WDAY[d.date.getDay()]:String(d.date.getDate())):null);
     if(lab)o+=`<text x="${n>40?x0:x0+w/2}" y="${h-4}" font-size="8.5" fill="#9aa0b2" text-anchor="${n>40?"start":"middle"}">${lab}</text>`;
   }
   return o+"</svg>";
@@ -502,7 +528,7 @@ function renderGap(k){
     <div class="cmp"><h4>1日あたりの睡眠</h4>${bar("空白の"+g.len+"日間",g.inSleep,mxL,"var(--navy)",f1(g.inSleep)+"時間")}${bar("その前の7日",g.preSleep,mxL,"#8c97c4",f1(g.preSleep)+"時間")}${bar("ふだん",USUAL.sleep,mxL,"#d9dce6",f1(USUAL.sleep)+"時間")}</div>
     <div class="cmp"><h4>1晩あたりの中途覚醒</h4>${bar("空白の"+g.len+"日間",g.inWakes,mxW,"var(--navy)",f1(g.inWakes)+"回")}${bar("その前の7日",g.preWakes,mxW,"#8c97c4",f1(g.preWakes)+"回")}${bar("ふだん",USUAL.wakes,mxW,"#d9dce6",f1(USUAL.wakes)+"回")}</div>
     <p class="note">${g.skipBefore?`空白の直前に「書かない」が${g.skipBefore}日${g.skipBefore>1?"続いていました":"ありました"}。`:""}${g.resume!=null?`空白が終わってから記録を再開するまでは${g.resume}日でした。`:""}<br>ふだんは直近4か月の中央値です。空白は不調とは限りません。</p></section>
-  <section class="card"><div class="title2">空白の前後の流れ</div>${statusStrip(f,t)}${sleepTimeline(f,t,170)}${stageLegend()}${lineChart({from:f,to:t,key:"steps",color:"var(--step)",light:"var(--step-l)",min:0,max:14000,ticks:[0,10000],showMA:false,h:90,label:"歩数"})}</section>`;
+  <section class="card"><div class="title2">空白の前後の流れ</div>${statusStrip(f,t)}${sleepTimeline(f,t,170,true)}${stageLegend()}${lineChart({from:f,to:t,key:"steps",color:"var(--step)",light:"var(--step-l)",min:0,max:14000,ticks:[0,10000],showMA:false,h:90,label:"歩数"})}</section>`;
   document.getElementById("s-cal").scrollTop=0;
 }
 
@@ -536,7 +562,7 @@ function sections(R){
    point:`<div class="point"><b>要点</b>${point}</div>
      <div class="kpis"><div class="kpi"><div class="l">記録した日</div><div class="v num">${R.c.rec}<small>日</small></div></div><div class="kpi"><div class="l">「書かない」日</div><div class="v num">${R.c.skip}<small>日</small></div></div><div class="kpi"><div class="l">記録がない日</div><div class="v num">${R.c.none}<small>日</small></div></div></div>`,
    gap:g?`<div class="sec"><h3>空白の期間</h3><p>アプリを開かなかった期間：${R.gs.map(x=>`${mds(days[x.s].date)}〜${mds(days[x.e].date)}（${x.len}日）`).join("、")}</p><p style="margin-top:4px">${g.skipBefore?`最も長い空白の直前に「書かない」が${g.skipBefore}日あります。`:""}${spreadText(g)}${g.resume!=null?`空白が明けて記録を再開するまで${g.resume}日でした。`:""}</p>${statusStrip(R.from,R.to)}${sleepTimeline(R.from,R.to,150)}${stageLegend()}</div>`:"",
-   life:`<div class="sec"><h3>眠りと活動</h3><table><tr><th></th><th>今回（14日）</th><th>前回（14日）</th><th>ふだん（4か月）</th></tr>
+   life:`<div class="sec"><h3>眠りと活動</h3><table class="lt"><tr><th></th><th>今回<span>（14日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
      <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${f1(R.prev.sleep)}時間<small>${R.prev.sR[0]}〜${R.prev.sR[1]}</small></td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
      <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${f1(R.prev.wakes)}回</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
      <tr><td>睡眠中の心拍数</td><td class="num">${f1(R.now.shr)}拍</td><td class="num">${f1(R.prev.shr)}拍</td><td class="num">${f1(USUAL.shr)}拍</td></tr>
@@ -561,6 +587,7 @@ function renderRep(){
       <textarea rows="2" placeholder="ほかに伝えたいこと（なくてもいい）" onchange="addAsk(this)"></textarea></div>
     ${S.long}${DISC}</section>
   <button class="btn p" style="margin:4px 0 8px" onclick="openShare()">主治医に見せる</button>
+  <button class="btn g" onclick="go('set','people')">家族・支援者と共有する範囲を決める ›</button>
   <p class="hint" style="text-align:center">見せるかどうかと、見せる範囲はあなたが決めます。</p>`;
 }
 const SKEL=`<section class="card" role="status" aria-label="レポートを読み込んでいます"><div class="sk" style="height:22px;width:55%"></div><div class="sk" style="height:12px;width:80%;margin-top:10px"></div>
@@ -589,13 +616,15 @@ function layerOut(el,done){
   if(RM.matches)fin();else el._t=setTimeout(fin,280);
 }
 /* シートを下に引くと閉じる */
-(function(){
-  const g=document.getElementById("grab"),sh=document.getElementById("sheet");let y0=null,dy=0;
+function dragClose(gid,sid,close){
+  const g=document.getElementById(gid),sh=document.getElementById(sid);let y0=null,dy=0;
   g.addEventListener("pointerdown",e=>{y0=e.clientY;dy=0;sh.classList.add("drag");g.setPointerCapture(e.pointerId)});
   g.addEventListener("pointermove",e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=dy?`translateY(${dy}px)`:""});
-  const end=()=>{if(y0==null)return;y0=null;sh.classList.remove("drag");sh.style.transform="";if(dy>Math.min(110,sh.offsetHeight*.25))closeShare()};
+  const end=()=>{if(y0==null)return;y0=null;sh.classList.remove("drag");sh.style.transform="";if(dy>Math.min(110,sh.offsetHeight*.25))close()};
   g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
-})();
+}
+dragClose("grab","sheet",()=>closeShare());
+dragClose("pgrab","psheet",()=>closePerson());
 function openShow(){
   closeShare();const R=reportData(),S=sections(R);
   const el=document.getElementById("show");
@@ -605,28 +634,68 @@ function openShow(){
   el.hidden=false;el.scrollTop=0;
 }
 
-/* ===== 画面：設定 ===== */
+/* ===== 画面：設定（家族・支援者との共有） ===== */
+const SCOPE=[["status","記録の有無（書いた・書かない・記録がない）"],["sleep","眠った時間帯と睡眠時間"],["steps","歩数"],["words","ひとこと"],["report","診察前レポートの要点"]];
+const PEOPLE0=()=>[
+  {name:"主治医",role:"主治医",on:true,scope:{status:true,sleep:true,steps:true,words:true,report:true}},
+  {name:"家族",role:"家族",on:true,scope:{status:true,sleep:true,steps:false,words:false,report:false}},
+  {name:"相談支援専門員",role:"支援者",on:false,scope:{status:true,sleep:false,steps:false,words:false,report:false}}];
+const scopeText=p=>{const on=SCOPE.filter(([k])=>p.scope[k]).map(([k,l])=>l.replace(/（.*?）/,""));return on.length?on.join("・"):"見せる項目がありません"};
 function renderSet(){
   document.getElementById("s-set").innerHTML=`
   <div class="h1">設定</div>
+  <section class="card set" id="people"><div class="title2" style="margin-bottom:2px">共有する相手</div>
+    <p class="hint">見せる相手と範囲は、あなたが決めます。いつでも止められます。</p>
+    ${state.people.map((p,i)=>`<div class="prow"><button class="pmain" onclick="openPerson(${i})"><span class="pname">${esc(p.name)}<span class="tag">${p.role}</span></span><span class="psub">${p.on?"共有中："+scopeText(p):"共有していません"}</span></button>
+      <button class="sw" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}との共有" onclick="togglePerson(${i})"><i></i></button></div>`).join("")}
+  </section>
   <section class="card set"><div class="title2" style="margin-bottom:4px">データ</div>
     <div class="row">ヘルスケアとの連携<span class="v">デモでは使いません</span></div>
     <div class="row">表示中のデータ<span class="v">${LABEL}（3月〜11月）</span></div>
     <div class="row">次の診察日<span class="v">${md(TODAY)}</span></div></section>
-  <section class="card set"><div class="title2" style="margin-bottom:4px">共有する相手</div>
-    <div class="row">主治医<span class="v">見せるたびに範囲を選ぶ</span></div>
-    <div class="row">家族・支援者<span class="v">設計案（未実装）</span></div></section>
   <section class="card"><div class="title2">このデモについて</div>
-    <p class="hint" style="margin-top:6px">空白カルテのデモです。${LABEL}で動いています。入力した内容は保存せず、ページを開き直すと元に戻ります。</p>
+    <p class="hint" style="margin-top:6px">空白カルテのデモです。${LABEL}で動いています。入力した内容や共有の設定は保存せず、ページを開き直すと元に戻ります。実際に相手へ送ることはしません。</p>
     <p class="hint" style="margin-top:6px">医療機器ではありません。診断・評価・治療の提案は行いません。</p>
     <button class="btn o" style="margin-top:12px" onclick="resetDemo()">最初の状態に戻す</button></section>
   <p class="note" style="text-align:center">空白カルテ デモ v0.3</p>`;
+  if(state.focus==="people"){state.focus=null;document.getElementById("s-set").scrollTop=0}
+}
+function togglePerson(i){const p=state.people[i];p.on=!p.on;renderSet();toast(p.on?`${p.name}との共有を始めました`:`${p.name}との共有を止めました`)}
+function setPersonName(i,v){const p=state.people[i];p.name=v.trim()||p.name;document.getElementById("personT").textContent=`${p.name}に見せる範囲`;renderSet()}
+function openPerson(i){
+  state.pi=i;const p=state.people[i];
+  document.getElementById("personT").textContent=`${p.name}に見せる範囲`;
+  document.getElementById("personBody").innerHTML=`
+    <label class="hint" style="display:block;margin-top:6px" for="pin">相手の呼び方</label>
+    <input class="pin" id="pin" value="${esc(p.name)}" onchange="setPersonName(${i},this.value)">
+    ${p.role==="支援者"?'<p class="hint" style="margin-top:4px">担当が替わったときは、ここで新しい担当者に付け替えます。前の担当者には見えなくなります。</p>':""}
+    <div style="margin:10px 0 4px">${SCOPE.map(([k,l])=>`<label class="chk" style="font-size:14.5px;padding:6px 0">${cbx(p.scope[k],`state.people[${i}].scope['${k}']=this.checked;renderSet()`)}${l}</label>`).join("")}</div>`;
+  const sh=document.getElementById("psheet");sh.style.transform="";sh.scrollTop=0;
+  layerIn(document.getElementById("personOv"));
+}
+function closePerson(){layerOut(document.getElementById("personOv"))}
+function closeShow(){document.getElementById("show").hidden=true}
+function previewPerson(){
+  const p=state.people[state.pi];closePerson();
+  const el=document.getElementById("show"),from=di(PREV_VISIT)+1,S=sections(reportData());
+  const c={rec:0,skip:0,none:0};days.slice(from,TI+1).forEach(d=>c[d.status]!=null&&c[d.status]++);
+  const parts=[];
+  if(p.scope.status)parts.push(`<div class="sec"><h3>記録の有無</h3><div class="dots">${days.slice(from,TI+1).map(d=>`<div class="d">${mk(d.status)}<span>${d.date.getDate()}</span></div>`).join("")}</div><p class="note">記録した日 ${c.rec}日　書かないことを選んだ日 ${c.skip}日　記録がない日 ${c.none}日</p></div>`);
+  if(p.scope.sleep)parts.push(`<div class="sec"><h3>眠った時間帯と睡眠時間</h3>${sleepTimeline(from,TI,190)}${stageLegend()}<p class="note">睡眠時間の平均 ${f1(avg(days.slice(from,TI+1).map(d=>d.sleep)))}時間</p></div>`);
+  if(p.scope.steps)parts.push(`<div class="sec"><h3>歩数</h3>${lineChart({from,to:TI,key:"steps",color:"var(--step)",light:"var(--step-l)",min:0,max:14000,ticks:[0,5000,10000],showMA:false,h:110,label:"歩数"})}</div>`);
+  if(p.scope.words){const w=days.slice(from,TI+1).filter(d=>d.status==="rec"&&d.word).reverse();parts.push(`<div class="sec"><h3>ひとこと</h3><ul class="words">${w.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}</span></li>`).join("")||"<li>この期間のひとことはありません。</li>"}</ul></div>`)}
+  if(p.scope.report)parts.push(`<div class="sec"><h3>診察前レポートの要点</h3>${S.point}</div>`);
+  el.innerHTML=`<div class="viewbar">${esc(p.name)}から見える画面</div>
+   <div class="rep-h"><h2>共有されている記録</h2><p>${md(days[from].date)}〜${md(TODAY)}　本人が選んだ範囲だけを表示しています</p></div>
+   ${p.on?(parts.join("")||'<p class="hint" style="margin-top:12px">見せる項目が選ばれていません。</p>'):'<p class="hint" style="margin-top:12px">いまは共有を止めています。相手には何も表示されません。</p>'}
+   <button class="btn p" style="margin-top:16px" onclick="closeShow();openPerson(state.pi)">設定に戻る</button>`;
+  el.hidden=false;el.scrollTop=0;
 }
 
 /* ===== 状態と操作 ===== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ASKS0=["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
-const state={tab:"today",mood:null,word:"",range:"2w",month:TODAY.getMonth(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
+const state={people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:TODAY.getMonth(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
 const TABS=[["today","きょう"],["body","からだ"],["cal","カレンダー"],["rep","レポート"],["set","設定"]];
 const RENDER={today:renderToday,body:renderBody,cal:renderCal,rep:renderRep,set:renderSet};
 function renderTabs(){document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" ${state.tab===k?'aria-current="page"':""} onclick="go('${k}')">${I[k]}${l}</button>`).join("")}
@@ -636,7 +705,7 @@ let booted=false;
 function vt(fn,type){
   if(!booted||RM.matches||!document.startViewTransition){fn();return}
   const de=document.documentElement;de.dataset.vt=type||"fade";
-  try{const t=document.startViewTransition(fn);t.finished.finally(()=>{if(de.dataset.vt===(type||"fade"))delete de.dataset.vt})}
+  try{const t=document.startViewTransition(fn);t.ready.catch(()=>{});t.finished.finally(()=>{if(de.dataset.vt===(type||"fade"))delete de.dataset.vt})}
   catch(e){delete de.dataset.vt;fn()}
 }
 function go(k,focus){vt(()=>goNow(k,focus),"fade")}
@@ -668,7 +737,7 @@ function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS
 function closeRest(){renderToday();layerOut(document.getElementById("rest"))}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
-function resetDemo(){undoToday();state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=TODAY.getMonth();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
+function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=TODAY.getMonth();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
 let tt;function toast(m){const el=document.getElementById("toast");el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),1600)}
 go("today");booted=true;
 </script>
