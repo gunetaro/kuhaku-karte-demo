@@ -92,7 +92,8 @@ button.chip{cursor:pointer}
 /* 記録カード */
 .moods{display:flex;justify-content:space-between;gap:4px;margin:14px 0 6px}
 /* 気分の丸：言葉を途中で折らず1行で収める */
-.mood{flex:1;min-width:0;aspect-ratio:1;border-radius:50%;background:var(--pale);font-size:clamp(9px,2.55vw,11px);letter-spacing:-.05em;white-space:nowrap;line-height:1.25;color:var(--navy);display:grid;place-items:center;text-align:center;padding:0;transition:background .15s,color .15s,transform .1s ease}
+.moods{container-type:inline-size}
+.mood{flex:1;min-width:0;aspect-ratio:1;border-radius:50%;background:var(--pale);font-size:clamp(8.5px,2.9cqi,10.5px);letter-spacing:-.05em;white-space:nowrap;line-height:1.25;color:var(--navy);display:grid;place-items:center;text-align:center;padding:0;transition:background .15s,color .15s,transform .1s ease}
 .mood[aria-pressed="true"]{background:var(--navy);color:#fff;font-weight:700}
 .hint{font-size:12px;color:var(--sub);line-height:1.7}
 textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:none;margin-top:8px;background:#fafbfd;color:var(--ink)}
@@ -236,6 +237,7 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 .fbar button{font-size:13px;font-weight:700;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 12px;white-space:nowrap}
 .nw{white-space:nowrap;display:inline-block}
 .set .rl{flex:none;white-space:nowrap}
+.rcus{display:flex;align-items:center;gap:6px;margin:0 4px 10px}.rcus input{flex:1;min-width:0;margin:0}.rcus span{color:var(--sub)}
 .screen.fadein{animation:scrIn .2s ease both}
 @keyframes scrIn{from{opacity:0}}
 .full[hidden]{display:none}
@@ -573,7 +575,7 @@ function renderToday(){
     <div class="title2">今日は、どんな感じでしたか</div>
     <p class="hint" style="margin-top:4px">正確でなくて大丈夫です。「なんとなく」で選んでください。</p>
     <div class="moods" role="group" aria-label="今日の感じ">${MOODS.map((m,k)=>`<button class="mood" aria-pressed="${state.mood===k}" onclick="pickMood(${k})">${m}</button>`).join("")}</div>
-    <div style="margin-top:14px;font-size:14px;font-weight:700;color:var(--navy)">ひとこと<span class="tag">なくてもいい</span></div>
+    <div style="margin-top:14px;font-size:14px;font-weight:700;color:var(--navy)">ひとこと<span class="tag">書かなくても大丈夫です</span></div>
     <textarea id="word" rows="2" placeholder="昼に少しだけ外に出た、など" oninput="state.word=this.value">${state.word||""}</textarea>
     <button class="btn p" id="saveBtn" style="margin-top:12px" ${state.mood==null?"disabled":""} onclick="saveRec()">これで残す</button>
     <button class="btn o" onclick="saveSkip()">今日は書かない</button>
@@ -685,8 +687,15 @@ function renderGap(k){
 }
 
 /* ===== 画面：レポート ===== */
+/* レポートの期間。visit＝前回の診察から診察日（今日が前なら今日）まで／all＝全期間／custom＝指定した期間 */
+function repRange(){
+  const m=state.rep.mode;
+  if(m==="all")return[0,TI];
+  if(m==="custom"){let a=di(pd(state.rep.from)),b=di(pd(state.rep.to));a=Math.max(0,Math.min(TI,a));b=Math.max(0,Math.min(TI,b));return a<=b?[a,b]:[b,a]}
+  return[di(PREV_VISIT)+1,Math.min(TI,di(VISIT))];
+}
 function reportData(){
-  const from=di(PREV_VISIT)+1,to=Math.min(TI,di(VISIT)),cur=days.slice(from,to+1),pf=from-14,pre=days.slice(pf,from);
+  const[from,to]=repRange(),cur=days.slice(from,to+1),plen=state.rep.mode==="visit"?14:to-from+1,pf=from-plen,pre=pf>=0?days.slice(pf,from):null;
   const c={rec:0,skip:0,none:0};cur.forEach(d=>c[d.status]!=null&&c[d.status]++);
   const full=cur.filter(d=>d.status!=="today");
   const rng=(a,k)=>[Math.min(...a.map(d=>d[k])),Math.max(...a.map(d=>d[k]))];
@@ -694,7 +703,7 @@ function reportData(){
   const sum=(a,sa)=>({shr:avg(sa.map(d=>d.shr)),srr:avg(sa.map(d=>d.srr)),sleep:avg(sa.map(d=>d.sleep)),sR:rng(sa,"sleep"),wakes:avg(sa.map(d=>d.wakes)),steps:avg(a.map(d=>d.steps)),tR:rng(a,"steps"),rhr:avg(a.map(d=>d.rhr)),hrv:avg(a.map(d=>d.hrv))});
   const gs=GAPS.filter(g=>g.e>=from&&g.s<=to);
   const gap=[...gs].sort((x,y)=>y.len-x.len)[0];
-  return{from,to,cur,c,now:sum(full,cur),prev:sum(pre,pre),gap,gs};
+  return{from,to,cur,c,now:sum(full.length?full:cur,cur),prev:pre?sum(pre,pre):null,plen,gap,gs};
 }
 /* 眠り始めた時刻：awake を除き、60分より長く間が空いたところを眠りの切れ目とする */
 function blockStarts(i){const st=[];let prev=-99;days[i].sl.segments.filter(z=>z[2]!=="awake").forEach(z=>{if(z[0]-prev>60)st.push(z[0]);prev=z[1]});return st}
@@ -715,8 +724,8 @@ function stLegend(kind){
 function recToggle(btn){const l=btn.closest(".kpis").nextElementSibling,on=l.hidden;l.hidden=!on;btn.setAttribute("aria-expanded",String(on))}
 /* o.words：ひとことを見せるか。o.withPoint：同じ画面に要点（記録した日の一覧）を出すか。o.wt：ひとことの見出し */
 function sections(R,o={}){
-  o=Object.assign({words:true,withPoint:true,wt:"ご本人のことば"},o);
-  const g=R.gap,a=g&&days[g.s].date,b=g&&days[g.e].date;
+  o=Object.assign({words:true,withPoint:true,wt:"本人のことば"},o);
+  const g=R.gap,a=g&&days[g.s].date,b=g&&days[g.e].date,V=state.rep.mode==="visit",P=R.prev,LONG=R.to-R.from>40;
   const recs=R.cur.filter(d=>d.status==="rec"),sp=g&&spreadData(g);
   const point=g?`${md(a)}〜${md(b)}の${g.len}日間、記録がありませんでした。この間の睡眠は1日平均${f1(g.inSleep)}時間で、中途覚醒は1晩に平均${f1(g.inWakes)}回ありました。歩数は1日平均${fmt(g.inSteps)}歩で、その前の7日（${fmt(g.preSteps)}歩）の約${Math.max(1,Math.round(g.preSteps/g.inSteps))}分の1でした。`:`この期間に2日以上の空白はありませんでした。`;
   const words=R.cur.filter(d=>d.status==="rec"&&d.word).reverse();
@@ -732,15 +741,15 @@ function sections(R,o={}){
        ${sp?`<li>眠り始めの時刻：${sp.lo}〜${sp.hi}<span class="nb">（日によって約${sp.h}時間のずれ）</span></li><li>眠りが2回以上に分かれた日：${sp.multi}日</li>`:""}
        <li>空白が明けて記録を再開するまで：${g.resume!=null?`${g.resume}日`:"まだ再開していません"}</li></ul>`
      :`<p class="lead">この期間に2日以上の空白はありませんでした。</p>`}
-     ${statusStrip(R.from,R.to)}${stLegend("strip")}${sleepTimeline(R.from,R.to,150)}${stageLegend()}</div>`,
-   life:`<div class="sec"><h3>眠りと活動</h3><p class="lead">今回の平均は睡眠${f1(R.now.sleep)}時間、歩数${fmt(R.now.steps)}歩です。前回は睡眠${f1(R.prev.sleep)}時間、歩数${fmt(R.prev.steps)}歩でした。</p><table class="lt"><tr><th></th><th>今回<span>（${R.to-R.from+1}日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
-     <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${f1(R.prev.sleep)}時間<small>${R.prev.sR[0]}〜${R.prev.sR[1]}</small></td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
-     <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${f1(R.prev.wakes)}回</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
-     <tr><td>睡眠中の心拍数</td><td class="num">${f1(R.now.shr)}拍</td><td class="num">${f1(R.prev.shr)}拍</td><td class="num">${f1(USUAL.shr)}拍</td></tr>
-     <tr><td>睡眠中の呼吸数</td><td class="num">${f1(R.now.srr)}回</td><td class="num">${f1(R.prev.srr)}回</td><td class="num">${f1(USUAL.srr)}回</td></tr>
-     <tr><td>歩数</td><td class="num">${fmt(R.now.steps)}歩<small>${fmt(R.now.tR[0])}〜${fmt(R.now.tR[1])}</small></td><td class="num">${fmt(R.prev.steps)}歩<small>${fmt(R.prev.tR[0])}〜${fmt(R.prev.tR[1])}</small></td><td class="num">${fmt(USUAL.steps)}歩</td></tr>
-     <tr><td>安静時心拍</td><td class="num">${Math.round(R.now.rhr)}拍</td><td class="num">${Math.round(R.prev.rhr)}拍</td><td class="num">${Math.round(USUAL.rhr)}拍</td></tr>
-     <tr><td>夜間HRV</td><td class="num">${Math.round(R.now.hrv)}ms</td><td class="num">${Math.round(R.prev.hrv)}ms</td><td class="num">${Math.round(USUAL.hrv)}ms</td></tr></table>
+     ${statusStrip(R.from,R.to)}${stLegend("strip")}${LONG?sleepBand(R.from,R.to,170)+'<div class="legend"><span><i style="width:14px;height:0;border-top:2px solid var(--sleep);display:inline-block"></i>寝た時刻</span><span><i style="width:14px;height:0;border-top:2px dashed var(--sleep);display:inline-block"></i>起きた時刻</span></div>':sleepTimeline(R.from,R.to,150)+stageLegend()}</div>`,
+   life:`<div class="sec"><h3>眠りと活動</h3><p class="lead">${V?"今回":"この期間"}の平均は睡眠${f1(R.now.sleep)}時間、歩数${fmt(R.now.steps)}歩です。${P?`${V?"前回":"その前の同じ日数"}は睡眠${f1(P.sleep)}時間、歩数${fmt(P.steps)}歩でした。`:""}</p><table class="lt"><tr><th></th><th>${V?"今回":"この期間"}<span>（${R.to-R.from+1}日）</span></th><th>${V?"前回":"その前"}<span>${P?`（${R.plen}日）`:""}</span></th><th>ふだん<span>（4か月）</span></th></tr>
+     <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${P?`${f1(P.sleep)}時間<small>${P.sR[0]}〜${P.sR[1]}</small>`:"—"}</td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
+     <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${P?f1(P.wakes)+"回":"—"}</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
+     <tr><td>睡眠中の心拍数</td><td class="num">${f1(R.now.shr)}拍</td><td class="num">${P?f1(P.shr)+"拍":"—"}</td><td class="num">${f1(USUAL.shr)}拍</td></tr>
+     <tr><td>睡眠中の呼吸数</td><td class="num">${f1(R.now.srr)}回</td><td class="num">${P?f1(P.srr)+"回":"—"}</td><td class="num">${f1(USUAL.srr)}回</td></tr>
+     <tr><td>歩数</td><td class="num">${fmt(R.now.steps)}歩<small>${fmt(R.now.tR[0])}〜${fmt(R.now.tR[1])}</small></td><td class="num">${P?`${fmt(P.steps)}歩<small>${fmt(P.tR[0])}〜${fmt(P.tR[1])}</small>`:"—"}</td><td class="num">${fmt(USUAL.steps)}歩</td></tr>
+     <tr><td>安静時心拍</td><td class="num">${Math.round(R.now.rhr)}拍</td><td class="num">${P?Math.round(P.rhr)+"拍":"—"}</td><td class="num">${Math.round(USUAL.rhr)}拍</td></tr>
+     <tr><td>夜間HRV</td><td class="num">${Math.round(R.now.hrv)}ms</td><td class="num">${P?Math.round(P.hrv)+"ms":"—"}</td><td class="num">${Math.round(USUAL.hrv)}ms</td></tr></table>
      <p class="note">心拍数と呼吸数は睡眠中の平均です。歩数・安静時心拍・夜間HRVは${R.to===TI?`昨日までの${R.to-R.from}日`:`${R.to-R.from+1}日`}で計算しています。夜間HRVは日ごとの差が大きいため参考です。</p></div>`,
    /* 要点の「記録した日」の一覧にひとことを載せるときは、ここでは日数だけを書き、原文は一覧に任せる */
    words:`<div class="sec"><h3>${o.wt}${o.withPoint&&words.length?"":'<span class="tag">原文のまま</span>'}</h3>${!words.length?'<p class="lead">この期間のひとことはありません。</p>'
@@ -750,11 +759,17 @@ function sections(R,o={}){
    long:`<div class="sec"><h3>直近4か月の空白</h3><p class="lead">${(n=>n?`直近4か月に2日以上の空白が${n}回ありました。`:"直近4か月に2日以上の空白はありませんでした。")(GAPS.filter(x=>x.s>=W4).length)}</p><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。この欄は制度申請の資料として書き出せる予定です（設計案）。</p></div>`
   };
 }
-const DISC=`<p class="disc">このレポートは、ご本人の記録と端末データを時系列に整理したものです。診断・評価・治療の提案は含みません。判断は医師が行います。数値はルールで計算し、文章は決まった型に数値を当てはめて作っています。</p>`;
+const DISC=`<p class="disc">このレポートは、本人の記録と端末データを時系列に整理したものです。診断・評価・治療の提案は含みません。判断は医師が行います。数値はルールで計算し、文章は決まった型に数値を当てはめて作っています。</p>`;
+function repTitle(){return state.rep.mode==="visit"?"診察前レポート":"期間のレポート"}
+function repSub(R){const r=`${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）`;
+  return state.rep.mode==="visit"?`${r}　前回の診察（${md(PREV_VISIT)}）から${R.to===TI?"今日":`診察日（${md(VISIT)}）`}まで`:state.rep.mode==="all"?`${r}　記録のある全期間`:`${r}　指定した期間`}
+function setRep(k){state.rep.mode=k;renderRep()}
 function renderRep(){
   const R=reportData(),S=sections(R);
   document.getElementById("s-rep").innerHTML=`
-  <section class="card"><div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　前回の診察（${md(PREV_VISIT)}）から${R.to===TI?"今日":`診察日（${md(VISIT)}）`}まで</p></div>
+  <div class="seg" role="group" aria-label="レポートの期間" style="margin:0 0 10px">${[["visit","前回の診察から"],["all","全期間"],["custom","期間を指定"]].map(([k,l])=>`<button aria-pressed="${state.rep.mode===k}" onclick="setRep('${k}')">${l}</button>`).join("")}</div>
+  ${state.rep.mode==="custom"?`<div class="rcus"><input type="date" class="pin" value="${state.rep.from}" min="${ymd(START)}" max="${ymd(TODAY)}" onchange="state.rep.from=this.value;renderRep()" aria-label="はじめの日"><span>〜</span><input type="date" class="pin" value="${state.rep.to}" min="${ymd(START)}" max="${ymd(TODAY)}" onchange="state.rep.to=this.value;renderRep()" aria-label="おわりの日"></div>`:""}
+  <section class="card"><div class="rep-h"><h2>${repTitle()}</h2><p>${repSub(R)}</p></div>
     ${S.point}${S.gap}${S.life}${S.words}
     <div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選ぶ</span></h3>
       ${state.asks.map((x,k)=>`<label class="chk">${cbx(x.on,`state.asks[${k}].on=this.checked`)}${esc(x.t)}</label>`).join("")}
@@ -777,7 +792,7 @@ function renderRepEnter(){
   skT=setTimeout(()=>{if(state.tab!=="rep")return;renderRep();void el.offsetWidth;el.classList.add("ready");setTimeout(()=>el.classList.remove("ready"),300)},800);
 }
 const cbx=(on,js)=>`<span class="cb"><input type="checkbox" ${on?"checked":""} onchange="${js}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3L15 6.5"/></svg></span>`;
-const SHARE_ITEMS=[["point","要点と日数"],["gap","空白の期間"],["life","眠りと活動"],["words","ご本人のことば"],["ask","診察で伝えたいこと"],["long","直近4か月の空白"]];
+const SHARE_ITEMS=[["point","要点と日数"],["gap","空白の期間"],["life","眠りと活動"],["words","本人のことば"],["ask","診察で伝えたいこと"],["long","直近4か月の空白"]];
 function openShare(){
   document.getElementById("shareList").innerHTML=SHARE_ITEMS.map(([k,l])=>`<label class="chk" style="font-size:14.5px;padding:7px 0">${cbx(state.share[k],`state.share['${k}']=this.checked`)}${l}</label>`).join("");
   const sh=document.getElementById("sheet");sh.style.transform="";sh.scrollTop=0;
@@ -805,7 +820,7 @@ function openShow(opt){
   closeShare();const R=reportData(),S=sections(R,{words:state.share.words,withPoint:state.share.point});
   const el=document.getElementById("show");
   el.innerHTML=`<div class="fbar"><span class="ft">主治医に見せる画面</span>${opt&&opt.print?'<button onclick="doPrint()">印刷・PDF</button>':""}<button onclick="closeShow()">閉じる</button></div>
-   ${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。</p>':""}<div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
+   ${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。</p>':""}<div class="rep-h"><h2>${repTitle()}</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
    <button class="btn p" style="margin-top:16px" onclick="closeShow()">閉じる</button>`;
   fullIn(el);
@@ -831,7 +846,7 @@ function renderSet(){
     ${peopleRows()}
   </section>
   <section class="card set"><div class="title2" style="margin-bottom:4px">データ</div>
-    <div class="row">ヘルスケアとの連携<span class="v">デモでは使いません</span></div>
+    <div class="row">ヘルスケアとの連携<span class="v">連携中</span></div>
     <div class="row"><span class="rl">表示中のデータ</span><span class="v">${LABEL}（3月15日〜11月30日）と、12月1日以降の架空のデータ</span></div>
     <div class="row">診察日<span class="v">${md(VISIT)}</span></div></section>
   <section class="card set"><div class="title2" style="margin-bottom:2px">デモの日付</div>
@@ -901,7 +916,7 @@ function previewPerson(){
 /* ===== 状態と操作 ===== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ASKS0=["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
-const state={syncAt:new Date(),people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:calMonth0(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
+const state={rep:{mode:"visit",from:"",to:""},syncAt:new Date(),people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:calMonth0(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
 const TABS=[["today","きょう"],["body","からだ"],["cal","カレンダー"],["rep","レポート"],["set","設定"]];
 const RENDER={today:renderToday,body:renderBody,cal:renderCal,rep:renderRep,set:renderSet};
 function renderTabs(){document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" ${state.tab===k?'aria-current="page"':""} onclick="go('${k}')">${I[k]}${l}</button>`).join("")}
@@ -1013,15 +1028,14 @@ function ghostShow(kind,mood){
   if(!anim){img.src=ghPath(k,"png",kind);box.className="ghost still";return}
   /* 同じ動画でも毎回最初から再生されるよう、そのたびに新しいURLを作る */
   if(e.webp){ghURL=URL.createObjectURL(e.webp);img.src=ghURL}else img.src=ghPath(k,"webp",kind)+"?t="+Date.now();
-  box.className="ghost in"+(kind==="rec"?" self":"");
-  if(kind!=="rec")ghT.push(setTimeout(ghostLeave,GH_PLAY));
+  box.className="ghost in self";
 }
 function ghostLeave(){const box=document.getElementById("ghost");if(!box.classList.contains("in"))return;box.className="ghost in leave"}
 /* 画面を押すと、途中を飛ばして帰っていくところへ進む */
 function ghostSkip(){const box=document.getElementById("ghost");if(box.classList.contains("in")&&!box.classList.contains("leave")){if(box.classList.contains("self")){ghostStop();box.className="ghost";return}ghT.forEach(clearTimeout);ghT=[];ghostLeave()}}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
-function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
+function resetDemo(){undoToday();state.rep.mode="visit";state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
 /* トースト：下タブのすぐ上に2秒だけ出す */
 let tt,tt2;function toast(m){clearTimeout(tt2);const el=document.getElementById("toast");el.style.bottom=(document.getElementById("tabs").offsetHeight+10)+"px";el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>{el.classList.remove("on");tt2=setTimeout(()=>{el.textContent=""},300)},2000)}
 /* 「過去の4か月を見る」：からだへ移り、期間を4か月にする */
@@ -1030,6 +1044,7 @@ function see4m(focus){state.range="4m";go("body",focus)}
 function calToday(){state.gapView=null;state.month=TODAY.getMonth();state.sel=TI;renderCal()}
 {const a=document.getElementById("asideDate");if(a)a.textContent=`${TODAY.getFullYear()}年${md(TODAY)}`}
 document.getElementById("restDate").textContent=mds(TODAY);
+state.rep.to=ymd(TODAY);{const d=new Date(TODAY);d.setDate(d.getDate()-29);state.rep.from=ymd(d<START?START:d)}
 go("today");booted=true;
 </script>
 </body>
