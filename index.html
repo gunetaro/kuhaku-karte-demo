@@ -183,6 +183,9 @@ svg.ch{display:block;width:100%;height:auto;overflow:visible}
 .sec h3{margin-bottom:10px}
 /* 記録の有無を色の濃さで並べた図（横＝週、縦＝曜日） */
 .heat{margin:16px 0 20px}
+.phelp{background:var(--sleep-bg);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7;color:var(--ink)}
+.phelp b{display:block;color:var(--navy);margin-bottom:2px}
+.phelp ol{padding-left:1.3em}
 .heat svg{display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .heat .cap{font-size:11.5px;color:var(--sub);margin-bottom:6px}
 .heat .hl{list-style:none;display:grid;gap:4px;margin-top:10px;font-size:12px;color:var(--ink)}
@@ -332,7 +335,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
 /* 印刷：「主治医に見せる」画面だけを出す（PDFで保存するときだけ html に printing を付ける） */
 @media print{
   html.printing,html.printing body{height:auto!important;background:#fff!important}
-  html.printing .aside,html.printing .screen,html.printing .tabs,html.printing .ov,html.printing .rest,html.printing .toast,html.printing #show>button,html.printing .fbar,html.printing #show>.hint{display:none!important}
+  html.printing .aside,html.printing .screen,html.printing .tabs,html.printing .ov,html.printing .rest,html.printing .toast,html.printing #show>button,html.printing .phelp,html.printing .fbar,html.printing #show>.hint{display:none!important}
   html.printing .stage,html.printing .phone{display:block!important;height:auto!important;width:auto!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:#fff!important}
   html.printing #show{position:static!important;overflow:visible!important;animation:none!important;transform:none!important;padding:0!important}
   html.printing .point{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -853,7 +856,7 @@ function openShow(opt){
   closeShare();const R=reportData(),S=sections(R,{words:state.share.words,withPoint:state.share.point});
   const el=document.getElementById("show");
   el.innerHTML=`<div class="fbar"><span class="ft">主治医に見せる画面</span>${opt&&opt.print?'<button onclick="doPrint()">印刷・PDF</button>':""}<button onclick="closeShow()">閉じる</button></div>
-   ${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。印刷の画面が出ないときは、ブラウザの共有メニューから「プリント」を選んでください。LINE や X の中で開いたページでは印刷できないことがあるので、Safari や Chrome で開き直してください。</p>':""}<div class="rep-h"><h2>${repTitle()}</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
+   ${opt&&opt.print?'<div class="phelp" id="printHelp" hidden><b>iPhone で PDF にするとき</b><ol><li>画面の下（または上）の共有ボタン<span aria-hidden="true">（□に↑）</span>を押す</li><li>「プリント」を選ぶ</li><li>プリントの画面の上にある共有ボタンから「"ファイル"に保存」を選ぶと、PDF で保存できる</li></ol></div>':""}${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。印刷の画面が出ないときは、ブラウザの共有メニューから「プリント」を選んでください。LINE や X の中で開いたページでは印刷できないことがあるので、Safari や Chrome で開き直してください。</p>':""}<div class="rep-h"><h2>${repTitle()}</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
    <button class="btn p" style="margin-top:16px" onclick="closeShow()">閉じる</button>`;
   fullIn(el);
@@ -862,7 +865,11 @@ function openShow(opt){
 }
 /* PDFで保存する：見せる画面を開き、上の「印刷・PDF」を押したときだけ印刷の画面を出す */
 function savePdf(){if(typeof window.print!=="function"){pdfOff();return}openShow({print:true})}
-function doPrint(){document.documentElement.classList.add("printing");try{window.print()}catch(e){pdfOff()}}
+/* iPhone・iPad では、ボタンから印刷の画面を呼べないことがある。印刷は試したうえで、共有メニューからの手順を画面に出す */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function doPrint(){document.documentElement.classList.add("printing");
+  if(IOS){const h=document.getElementById("printHelp");if(h){h.hidden=false;h.scrollIntoView({block:"nearest"})}}
+  try{window.print()}catch(e){pdfOff()}}
 function pdfOff(){const b=document.getElementById("pdfBtn");b.disabled=true;b.style.opacity=".45";document.getElementById("pdfNote").hidden=false}
 
 /* ===== 画面：設定（家族・支援者との共有） ===== */
