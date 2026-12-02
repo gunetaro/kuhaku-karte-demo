@@ -81,7 +81,7 @@ button.chip{cursor:pointer}
 .mk{width:18px;height:18px;border-radius:50%;display:inline-block;flex:none}
 .mk.rec{background:var(--navy)}
 .mk.skip{border:3px solid var(--skip)}
-.mk.none{border:2.5px dashed var(--gap)}
+.mk.none{border:2.5px dashed #6b7391}
 .mk.today{border:3px solid var(--navy)}
 .mk.sm{width:11px;height:11px;border-width:2px}
 .dots{display:grid;grid-template-columns:repeat(14,1fr);gap:2px;margin:12px 0 6px;text-align:center}
@@ -90,8 +90,9 @@ button.chip{cursor:pointer}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 
 /* 記録カード */
-.moods{display:flex;justify-content:space-between;gap:6px;margin:14px 0 6px}
-.mood{flex:1;aspect-ratio:1;border-radius:50%;background:var(--pale);font-size:11.5px;line-height:1.25;color:var(--navy);display:grid;place-items:center;text-align:center;padding:2px;transition:background .15s,color .15s,transform .1s ease}
+.moods{display:flex;justify-content:space-between;gap:4px;margin:14px 0 6px}
+/* 気分の丸：言葉を途中で折らず1行で収める */
+.mood{flex:1;min-width:0;aspect-ratio:1;border-radius:50%;background:var(--pale);font-size:10.5px;letter-spacing:-.05em;white-space:nowrap;line-height:1.25;color:var(--navy);display:grid;place-items:center;text-align:center;padding:0;transition:background .15s,color .15s,transform .1s ease}
 .mood[aria-pressed="true"]{background:var(--navy);color:#fff;font-weight:700}
 .hint{font-size:12px;color:var(--sub);line-height:1.7}
 textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:none;margin-top:8px;background:#fafbfd;color:var(--ink)}
@@ -119,6 +120,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .navb{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--navy)}
 .navb:disabled{opacity:.3}
+.todayb{font-size:12px;font-weight:700;color:var(--navy);border:1px solid var(--line);border-radius:99px;padding:5px 12px;background:#fff}
 .grid7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .wk{font-size:11px;color:var(--sub);padding-bottom:4px}
 .day{height:50px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:14px;color:var(--navy)}
@@ -225,7 +227,8 @@ td small{display:block;color:var(--sub);font-size:10.5px}
 .ring b{font-size:24px;color:var(--navy)}
 .rest h2{font-size:20px;color:var(--navy);line-height:1.6}
 .rest p{font-size:13.5px;color:var(--sub);line-height:1.9;margin-top:14px}
-.toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translate(-50%,-16px);background:var(--navy);color:#fff;font-size:13px;padding:9px 16px;border-radius:99px;z-index:40;opacity:0;transition:opacity .2s ease,transform .24s ease;pointer-events:none;white-space:nowrap;box-shadow:0 6px 18px rgba(13,22,69,.18)}
+/* トースト：下タブのすぐ上に出す（bottom は表示のたびに下タブの高さから決める） */
+.toast{position:absolute;left:50%;bottom:72px;transform:translate(-50%,12px);background:var(--navy);color:#fff;font-size:13px;padding:9px 16px;border-radius:99px;z-index:40;opacity:0;transition:opacity .2s ease,transform .24s ease;pointer-events:none;white-space:nowrap;box-shadow:0 6px 18px rgba(13,22,69,.18)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .set .row{font-size:14px}
 .set .v{margin-left:auto;font-size:12.5px;color:var(--sub)}
@@ -247,8 +250,7 @@ table.lt th span{display:block;font-size:10.5px;font-weight:500}
 table.lt td small{white-space:nowrap}
 table.lt td:first-child{width:27%}
 /* 動き：画面の切り替え（View Transitions） */
-::view-transition-old(root),::view-transition-new(root){animation-duration:.22s;animation-timing-function:ease}
-/* カレンダー → 空白の前後の比較：右から送る。戻るは左へ */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s;animation-timing-function:ease}/* カレンダー → 空白の前後の比較：右から送る。戻るは左へ */
 html[data-vt=push] #s-cal,html[data-vt=pop] #s-cal{view-transition-name:pane}
 ::view-transition-group(pane){animation-duration:.26s;overflow:clip}
 html[data-vt=push]::view-transition-old(pane){animation:.26s ease both vtOutL}
@@ -263,6 +265,14 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
 ::view-transition-group(gaphead){animation-duration:.26s;animation-timing-function:ease;z-index:2}
 ::view-transition-old(gaphead),::view-transition-new(gaphead){animation-duration:.26s;height:100%;object-fit:fill}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* 印刷：「主治医に見せる」画面だけを出す（PDFで保存するときだけ html に printing を付ける） */
+@media print{
+  html.printing,html.printing body{height:auto!important;background:#fff!important}
+  html.printing .aside,html.printing .screen,html.printing .tabs,html.printing .ov,html.printing .rest,html.printing .toast,html.printing #show button{display:none!important}
+  html.printing .stage,html.printing .phone{display:block!important;height:auto!important;width:auto!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:#fff!important}
+  html.printing #show{position:static!important;overflow:visible!important;animation:none!important;transform:none!important;padding:0!important}
+  html.printing .point{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -271,7 +281,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     <div class="en">KUHAKU KARTE</div>
     <h1>空白カルテ</h1>
     <p>記録できなかった日も、診察で使える情報として残す。精神疾患で通院する人のための記録アプリです。</p>
-    <p class="note">このデモは開発者自身の生活をもとにしたデータで動いています。入力した内容は保存しません。表示中の日付は<span id="asideDate"></span>（診察日）です。</p>
+    <p class="note">このデモは開発者自身の生活をもとにしたデータ（12月1日以降は架空）で動いています。入力した内容は保存しません。表示中の日付は<span id="asideDate"></span>です。診察日は12月4日です。</p>
   </div>
 
   <div class="phone" id="phone">
@@ -296,8 +306,18 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
         <p class="hint">チェックした項目だけを表示します。あとから変えられます。</p>
         <div id="shareList" style="margin:12px 0 14px"></div>
         <button class="btn p" onclick="openShow()">この範囲で見せる</button>
-        <button class="btn o" disabled style="opacity:.45">PDFで渡す（デモでは使えません）</button>
+        <button class="btn o" id="pdfBtn" onclick="savePdf()">PDFで保存する</button>
+        <p class="hint" id="pdfNote" style="text-align:center;margin-top:4px" hidden>デモでは保存できません</p>
         <button class="btn g" onclick="closeShare()">やめる</button>
+      </div>
+    </div>
+
+    <div class="ov" id="familyOv" hidden onclick="if(event.target===this)closeFamily()">
+      <div class="sheet" id="fsheet" role="dialog" aria-labelledby="familyT">
+        <div class="grab" id="fgrab"><h3 id="familyT">家族・支援者と共有する範囲</h3></div>
+        <p class="hint">見せる相手と範囲は、あなたが決めます。いつでも止められます。</p>
+        <div id="familyList" style="margin:8px 0 10px"></div>
+        <button class="btn g" onclick="closeFamily()">閉じる</button>
       </div>
     </div>
 
@@ -321,19 +341,35 @@ const RAW = {"meta":{"title":"空白カルテ デモ用データ","label":"開�
 const MOODS=["かなりつらい","すこしつらい","ふつう","すこしいい","いい"];
 const WDAY=["日","月","火","水","木","金","土"];
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
-/* デモ用：URLの ?today=YYYY-MM-DD で「今日」を変える。データ全体を同じ日数だけずらす */
-const DATA_TODAY=RAW.meta.today,DEMO_DEFAULT="2026-12-04",DEMO_MIN="2026-11-30",DEMO_MAX="2026-12-31";
+/* 3月15日〜11月30日は開発者自身の生活をもとにしたデータ。12月1日以降はデモのために作った架空のデータ。
+   今日（診察日）は12月4日。設定または URL の ?today=YYYY-MM-DD で11月30日〜12月31日に変えられる。空白の日付は動かない */
+const REAL_END=RAW.meta.today,VISIT_DAY="2026-12-04",PREV_DAY="2026-11-20",DEMO_DEFAULT="2026-12-04",DEMO_MIN="2026-11-30",DEMO_MAX="2026-12-31";
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const DEMO_TODAY=(()=>{let q=null;try{q=new URLSearchParams(location.search).get("today")}catch(e){}
+  return q&&/^\d{4}-\d{2}-\d{2}$/.test(q)&&q>=DEMO_MIN&&q<=DEMO_MAX?q:DEMO_DEFAULT})();
 (function(){
-  let q=null;try{q=new URLSearchParams(location.search).get("today")}catch(e){}
-  if(!q||!/^\d{4}-\d{2}-\d{2}$/.test(q)||q<DEMO_MIN||q>DEMO_MAX)q=DEMO_DEFAULT;
-  if(q===DATA_TODAY)return;
-  const off=Math.round((pd(q)-pd(DATA_TODAY))/864e5);
-  const sh=s=>{const d=pd(s);d.setDate(d.getDate()+off);return ymd(d)};
-  RAW.meta.period=RAW.meta.period.map(sh);RAW.meta.today=sh(RAW.meta.today);RAW.meta.previous_visit=sh(RAW.meta.previous_visit);
-  RAW.days.forEach(x=>x.date=sh(x.date));
+  RAW.meta.previous_visit=PREV_DAY;
+  if(DEMO_TODAY===REAL_END)return;
+  const D=RAW.days,by=k=>D.find(x=>x.date===k),cp=o=>JSON.parse(JSON.stringify(o));
+  const scale=(h,total)=>{const s=h.reduce((a,b)=>a+b,0)||1;const o=h.map(v=>Math.round(v*total/s));o[o.length-1]+=total-o.reduce((a,b)=>a+b,0);return o};
+  const last=by(REAL_END),orig=cp(last);
+  /* 11月30日：朝9時までは実際の記録。10時以降の歩数と「記録した」は架空 */
+  Object.assign(last,{status:"rec",mood:2,word:null,steps_hourly:last.steps_hourly.slice(0,10).concat(scale(by("2026-10-30").steps_hourly.slice(10),3600))});
+  last.steps=last.steps_hourly.reduce((a,b)=>a+b,0);
+  /* 12月1日から前日まで：睡眠は10〜11月の実際の夜を写し、ほかの値は架空 */
+  const FIX=[["2026-10-30","rec",2,"朝に少し歩いた",5300,64,45],["2026-10-27","skip",null,null,4600,64,41],["2026-11-02","rec",3,null,5800,63,44]];
+  const TPL=["2026-10-25","2026-10-26","2026-10-28","2026-10-29","2026-10-31","2026-11-01","2026-11-03","2026-11-05","2026-10-30","2026-10-27","2026-11-02"];
+  const ST=["rec","rec","skip","rec","rec","rec","skip"],WD=[null,"少し散歩した",null,"ごはんを作った",null,null,"買い物に行けた"];
+  const end=pd(DEMO_TODAY);let k=0;
+  for(const d=pd("2026-12-01");d<end;d.setDate(d.getDate()+1),k++){
+    const f=k<FIX.length?FIX[k]:[TPL[k%TPL.length],ST[k%7],ST[k%7]==="rec"?2+(k%3===0?1:0):null,ST[k%7]==="rec"?WD[k%7]:null,4800+(k*733)%2200,63+(k%3),38+(k*7)%12];
+    const s=cp(by(f[0]));D.push({date:ymd(d),status:f[1],mood:f[2],word:f[3],steps:f[4],steps_hourly:scale(s.steps_hourly,f[4]),rhr:f[5],hrv:f[6],sleep:s.sleep});
+  }
+  /* 今日：11月30日の朝の記録を写す */
+  D.push(Object.assign(orig,{date:DEMO_TODAY,status:"today",mood:null,word:null}));
+  RAW.meta.period=[RAW.meta.period[0],DEMO_TODAY];RAW.meta.today=DEMO_TODAY;
 })();
-const START=pd(RAW.meta.period[0]), TODAY=pd(RAW.meta.today), PREV_VISIT=pd(RAW.meta.previous_visit);
+const START=pd(RAW.meta.period[0]), TODAY=pd(RAW.meta.today), PREV_VISIT=pd(RAW.meta.previous_visit), VISIT=pd(VISIT_DAY);
 const DAYMS=864e5;
 const di=d=>Math.round((d-START)/DAYMS);
 const md=d=>`${d.getMonth()+1}月${d.getDate()}日`;
@@ -490,7 +526,7 @@ function renderToday(){
   const recCard=t.status==="today"?`
     <div class="title2">今日は、どんな感じでしたか</div>
     <p class="hint" style="margin-top:4px">正確でなくて大丈夫です。「なんとなく」で選んでください。</p>
-    <div class="moods" role="group" aria-label="今日の感じ">${MOODS.map((m,k)=>`<button class="mood" aria-pressed="${state.mood===k}" onclick="pickMood(${k})">${m.replace("かなり","かなり<br>").replace("すこし","すこし<br>")}</button>`).join("")}</div>
+    <div class="moods" role="group" aria-label="今日の感じ">${MOODS.map((m,k)=>`<button class="mood" aria-pressed="${state.mood===k}" onclick="pickMood(${k})">${m}</button>`).join("")}</div>
     <div style="margin-top:14px;font-size:14px;font-weight:700;color:var(--navy)">ひとこと<span class="tag">なくてもいい</span></div>
     <textarea id="word" rows="2" placeholder="昼に少しだけ外に出た、など" oninput="state.word=this.value">${state.word||""}</textarea>
     <button class="btn p" style="margin-top:12px" ${state.mood==null?"disabled":""} onclick="saveRec()">これで残す</button>
@@ -500,24 +536,24 @@ function renderToday(){
   document.getElementById("s-today").innerHTML=`
   <div class="top"><div><div class="date">${md(t.date)}</div><div class="dow">${WDAY[t.date.getDay()]}曜日</div></div>
     <div class="chips"><button class="chip" id="syncChip" onclick="syncNow()" aria-label="今すぐ同期する">${I.sync}<span id="syncLab">最終同期</span> <b id="syncTime">${hm(state.syncAt)}</b></button></div></div>
-  <p class="datalabel">${LABEL}で表示しています</p>
-  <div class="banner"><div style="flex:1"><b>今日は診察日です</b><span>前回（${md(PREV_VISIT)}）からの14日分をまとめてあります</span></div><button class="btn-w" onclick="go('rep')">レポートを読む</button></div>
+  <p class="datalabel">${LABEL}で表示しています（12月1日以降は架空）</p>
+  <div class="banner"><div style="flex:1">${(()=>{const n=Math.min(TI,di(VISIT))-di(PREV_VISIT);return TI===di(VISIT)?`<b>今日は診察日です</b><span>前回（${md(PREV_VISIT)}）からの${n}日分をまとめてあります</span>`:TI<di(VISIT)?`<b>次の診察は${md(VISIT)}です</b><span>前回（${md(PREV_VISIT)}）からの${n}日分をまとめてあります</span>`:`<b>${md(VISIT)}に診察がありました</b><span>前回（${md(PREV_VISIT)}）から${md(VISIT)}までの${n}日分をまとめてあります</span>`})()}</div><button class="btn-w" onclick="go('rep')">レポートを読む</button></div>
   <section class="card" id="recCard">${recCard}</section>
-  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--sleep-bg);color:var(--sleep)">${I.moon}</span>ゆうべの睡眠</div><button class="more" onclick="go('body','timeline')">4か月を見る ›</button></div>
+  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--sleep-bg);color:var(--sleep)">${I.moon}</span>ゆうべの睡眠</div><button class="more" onclick="see4m('timeline')">過去の4か月を見る ›</button></div>
     <div class="big num">${hmin(t.sl.asleep_min).replace("時間","<small>時間</small>").replace("分","<small>分</small>")}</div><div class="meta">ふだん ${f1(USUAL.sleep)}時間　${t.sl.bed}から${t.sl.wake}　中途覚醒 ${t.wakes}回</div>
     ${stageBar(t.sl)}
     <div style="margin-top:14px;font-size:12px;color:var(--sub)">この1週間の眠った時間帯</div>${sleepTimeline(TI-6,TI,150)}</section>
-  <section class="card" id="sleepvitals"><div class="card-h"><div class="card-t"><span class="ic" style="background:#fde8ec;color:#d8435f">${I.pulse}</span>睡眠中の心拍数と呼吸数</div><button class="more" onclick="go('body','shr')">4か月を見る ›</button></div>
+  <section class="card" id="sleepvitals"><div class="card-h"><div class="card-t"><span class="ic" style="background:#fde8ec;color:#d8435f">${I.pulse}</span>睡眠中の心拍数と呼吸数</div><button class="more" onclick="see4m('shr')">過去の4か月を見る ›</button></div>
     <p class="meta" style="font-size:13.5px;color:var(--ink);line-height:1.7">寝ている間、心拍数は${t.sl.hr.min}〜${t.sl.hr.max}拍/分、呼吸数は${t.sl.resp.min}〜${t.sl.resp.max}回/分でした。</p>
     <div style="margin-top:8px;font-size:12px;color:var(--sub)">心拍数（拍/分）　ふだんの平均 ${f1(USUAL.shr)}</div>${rangeBars(t.sl.hr.bins,"#d8435f",Math.min(...t.sl.hr.bins.map(b=>b[0]))-4,Math.max(...t.sl.hr.bins.map(b=>b[1]))+4)}
     <div class="hl"><span>${t.sl.bed}</span><span>${t.sl.wake}</span></div>
     <div style="margin-top:8px;font-size:12px;color:var(--sub)">呼吸数（回/分）　ふだんの平均 ${f1(USUAL.srr)}</div>${rangeBars(t.sl.resp.bins,"#3aa9d8",Math.min(...t.sl.resp.bins.map(b=>b[0]))-1,Math.max(...t.sl.resp.bins.map(b=>b[1]))+1)}
     <div class="hl"><span>${t.sl.bed}</span><span>${t.sl.wake}</span></div></section>
-  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--step-bg);color:var(--step)">${I.foot}</span>きょうの歩数</div><button class="more" onclick="go('body','steps')">4か月を見る ›</button></div>
+  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--step-bg);color:var(--step)">${I.foot}</span>きょうの歩数</div><button class="more" onclick="see4m('steps')">過去の4か月を見る ›</button></div>
     <div style="display:flex;align-items:center;gap:16px"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step-bg)" stroke-width="7"/><circle cx="32" cy="32" r="${R0}" fill="none" stroke="var(--step)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 32 32)"${ringOnce()} style="--c:${C}"/></svg>
     <div><div class="big num">${fmt(t.steps)}</div><div class="meta">ふだん ${fmt(USUAL.steps)}歩　09時まで</div></div></div>
     <div class="hours" aria-hidden="true">${hours}</div><div class="hl"><span>0時</span><span>12時</span><span>23時</span></div></section>
-  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--hrv-bg);color:var(--hrv)">${I.pulse}</span>心拍</div><button class="more" onclick="go('body','rhr')">4か月を見る ›</button></div>
+  <section class="card"><div class="card-h"><div class="card-t"><span class="ic" style="background:var(--hrv-bg);color:var(--hrv)">${I.pulse}</span>心拍</div><button class="more" onclick="see4m('rhr')">過去の4か月を見る ›</button></div>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><div class="big num">${t.rhr}<small>拍/分</small></div><div class="meta">安静時心拍　ふだん ${Math.round(USUAL.rhr)}拍/分</div><div class="meta">夜間HRV ${t.hrv}ms（ふだん ${Math.round(USUAL.hrv)}ms）参考程度に見てください</div></div>
     ${(()=>{const v=days.slice(TI-6,TI+1).map(d=>d.rhr),mn=Math.min(...v)-2,mx=Math.max(...v)+2,p=v.map((a,k)=>`${k*20},${40-(a-mn)/(mx-mn)*36}`).join(" ");return`<svg width="124" height="44" viewBox="-2 0 126 44" aria-hidden="true" style="flex:none"><polyline points="${p}" fill="none" stroke="var(--hrv)" stroke-width="2"/><circle cx="120" cy="${40-(v[6]-mn)/(mx-mn)*36}" r="3" fill="var(--hrv)"/></svg>`})()}</div></section>
   <section class="card"><div class="card-h"><div class="title2">この2週間</div><div class="more">記録 ${c.rec}　書かない ${c.skip}　空白 ${c.none}</div></div>
@@ -564,7 +600,7 @@ function renderCal(){
   const mg=GAPS.filter(g=>days[g.s].date.getMonth()===m||days[g.e].date.getMonth()===m);
   document.getElementById("s-cal").innerHTML=`
   <div class="h1">カレンダー</div>
-  <section class="card"><div class="cal-h"><div class="title2" style="font-size:18px">${y}年${m+1}月</div><div style="display:flex;gap:8px"><button class="navb" aria-label="前の月" ${m<=START.getMonth()?"disabled":""} onclick="state.month--;renderCal()">${I.back}</button><button class="navb" aria-label="次の月" ${m>=TODAY.getMonth()?"disabled":""} onclick="state.month++;renderCal()">${I.chev}</button></div></div>
+  <section class="card"><div class="cal-h"><div style="display:flex;align-items:center;gap:10px"><div class="title2" style="font-size:18px">${y}年${m+1}月</div><button class="todayb" onclick="calToday()">今日</button></div><div style="display:flex;gap:8px"><button class="navb" aria-label="前の月" ${m<=START.getMonth()?"disabled":""} onclick="state.month--;renderCal()">${I.back}</button><button class="navb" aria-label="次の月" ${m>=TODAY.getMonth()?"disabled":""} onclick="state.month++;renderCal()">${I.chev}</button></div></div>
     <div class="grid7">${WDAY.map(w=>`<div class="wk">${w}</div>`).join("")}${cells.join("")}</div>
     <div class="legend" style="margin-top:12px"><span>${mk("rec",1)}記録 ${cnt.rec}日</span><span>${mk("skip",1)}書かない ${cnt.skip}日</span><span>${mk("none",1)}空白 ${cnt.none}日</span></div></section>
   ${s?`<section class="card"><div class="card-h"><div class="title2">${md(s.date)}（${WDAY[s.date.getDay()]}）</div><span class="badge">${mk(s.status,1)}${STLABEL[s.status]}</span></div>
@@ -592,13 +628,13 @@ function renderGap(k){
 
 /* ===== 画面：レポート ===== */
 function reportData(){
-  const from=di(PREV_VISIT)+1,to=TI,cur=days.slice(from,to+1),pf=from-14,pre=days.slice(pf,from);
+  const from=di(PREV_VISIT)+1,to=Math.min(TI,di(VISIT)),cur=days.slice(from,to+1),pf=from-14,pre=days.slice(pf,from);
   const c={rec:0,skip:0,none:0};cur.forEach(d=>c[d.status]!=null&&c[d.status]++);
   const full=cur.filter(d=>d.status!=="today");
   const rng=(a,k)=>[Math.min(...a.map(d=>d[k])),Math.max(...a.map(d=>d[k]))];
   /* 睡眠は今日の朝までの14晩。歩数・安静時心拍・夜間HRVは今日を除く13日 */
   const sum=(a,sa)=>({shr:avg(sa.map(d=>d.shr)),srr:avg(sa.map(d=>d.srr)),sleep:avg(sa.map(d=>d.sleep)),sR:rng(sa,"sleep"),wakes:avg(sa.map(d=>d.wakes)),steps:avg(a.map(d=>d.steps)),tR:rng(a,"steps"),rhr:avg(a.map(d=>d.rhr)),hrv:avg(a.map(d=>d.hrv))});
-  const gs=GAPS.filter(g=>g.s>=from&&g.e<=to);
+  const gs=GAPS.filter(g=>g.e>=from&&g.s<=to);
   const gap=[...gs].sort((x,y)=>y.len-x.len)[0];
   return{from,to,cur,c,now:sum(full,cur),prev:sum(pre,pre),gap,gs};
 }
@@ -620,7 +656,7 @@ function sections(R){
    point:`<div class="point"><b>要点</b>${point}</div>
      <div class="kpis"><div class="kpi"><div class="l">記録した日</div><div class="v num">${R.c.rec}<small>日</small></div></div><div class="kpi"><div class="l">「書かない」日</div><div class="v num">${R.c.skip}<small>日</small></div></div><div class="kpi"><div class="l">記録がない日</div><div class="v num">${R.c.none}<small>日</small></div></div></div>`,
    gap:g?`<div class="sec"><h3>空白の期間</h3><p>アプリを開かなかった期間：${R.gs.map(x=>`${mds(days[x.s].date)}〜${mds(days[x.e].date)}（${x.len}日）`).join("、")}</p><p style="margin-top:4px">${g.skipBefore?`最も長い空白の直前に「書かない」が${g.skipBefore}日あります。`:""}${spreadText(g)}${g.resume!=null?`空白が明けて記録を再開するまで${g.resume}日でした。`:""}</p>${statusStrip(R.from,R.to)}${sleepTimeline(R.from,R.to,150)}${stageLegend()}</div>`:"",
-   life:`<div class="sec"><h3>眠りと活動</h3><table class="lt"><tr><th></th><th>今回<span>（14日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
+   life:`<div class="sec"><h3>眠りと活動</h3><table class="lt"><tr><th></th><th>今回<span>（${R.to-R.from+1}日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
      <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${f1(R.prev.sleep)}時間<small>${R.prev.sR[0]}〜${R.prev.sR[1]}</small></td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
      <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${f1(R.prev.wakes)}回</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
      <tr><td>睡眠中の心拍数</td><td class="num">${f1(R.now.shr)}拍</td><td class="num">${f1(R.prev.shr)}拍</td><td class="num">${f1(USUAL.shr)}拍</td></tr>
@@ -628,7 +664,7 @@ function sections(R){
      <tr><td>歩数</td><td class="num">${fmt(R.now.steps)}歩<small>${fmt(R.now.tR[0])}〜${fmt(R.now.tR[1])}</small></td><td class="num">${fmt(R.prev.steps)}歩<small>${fmt(R.prev.tR[0])}〜${fmt(R.prev.tR[1])}</small></td><td class="num">${fmt(USUAL.steps)}歩</td></tr>
      <tr><td>安静時心拍</td><td class="num">${Math.round(R.now.rhr)}拍</td><td class="num">${Math.round(R.prev.rhr)}拍</td><td class="num">${Math.round(USUAL.rhr)}拍</td></tr>
      <tr><td>夜間HRV</td><td class="num">${Math.round(R.now.hrv)}ms</td><td class="num">${Math.round(R.prev.hrv)}ms</td><td class="num">${Math.round(USUAL.hrv)}ms</td></tr></table>
-     <p class="note">心拍数と呼吸数は睡眠中の平均です。歩数・安静時心拍・夜間HRVは昨日までの13日で計算しています。夜間HRVは日ごとの差が大きいため参考です。</p></div>`,
+     <p class="note">心拍数と呼吸数は睡眠中の平均です。歩数・安静時心拍・夜間HRVは${R.to===TI?`昨日までの${R.to-R.from}日`:`${R.to-R.from+1}日`}で計算しています。夜間HRVは日ごとの差が大きいため参考です。</p></div>`,
    words:`<div class="sec"><h3>ご本人のことば<span class="tag">原文のまま</span></h3><ul class="words">${words.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}　${MOODS[d.mood]}</span></li>`).join("")||"<li>この期間のひとことはありません。</li>"}</ul></div>`,
    ask:asks.length?`<div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選択</span></h3><ul style="padding-left:18px;font-size:13px;line-height:1.9">${asks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`:"",
    long:`<div class="sec"><h3>直近4か月の空白</h3><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。この欄は制度申請の資料として書き出せる予定です（設計案）。</p></div>`
@@ -638,23 +674,25 @@ const DISC=`<p class="disc">このレポートは、ご本人の記録と端末�
 function renderRep(){
   const R=reportData(),S=sections(R);
   document.getElementById("s-rep").innerHTML=`
-  <section class="card"><div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（14日間）　前回の診察（${md(PREV_VISIT)}）から今日まで</p></div>
+  <section class="card"><div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　前回の診察（${md(PREV_VISIT)}）から${R.to===TI?"今日":`診察日（${md(VISIT)}）`}まで</p></div>
     ${S.point}${S.gap}${S.life}${S.words}
     <div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選ぶ</span></h3>
       ${state.asks.map((x,k)=>`<label class="chk">${cbx(x.on,`state.asks[${k}].on=this.checked`)}${esc(x.t)}</label>`).join("")}
       <textarea rows="2" placeholder="ほかに伝えたいこと（なくてもいい）" onchange="addAsk(this)"></textarea></div>
     ${S.long}${DISC}</section>
   <button class="btn p" style="margin:4px 0 8px" onclick="openShare()">主治医に見せる</button>
-  <button class="btn g" onclick="go('set','people')">家族・支援者と共有する範囲を決める ›</button>
+  <button class="btn g" onclick="openFamily()">家族・支援者と共有する範囲を決める ›</button>
   <p class="hint" style="text-align:center">見せるかどうかと、見せる範囲はあなたが決めます。</p>`;
 }
 const SKEL=`<section class="card" role="status" aria-label="レポートを読み込んでいます"><div class="sk" style="height:22px;width:55%"></div><div class="sk" style="height:12px;width:80%;margin-top:10px"></div>
   <div class="sk" style="height:78px;margin-top:16px;border-radius:14px"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div></div>
   <div class="sk" style="height:14px;width:40%;margin-top:22px"></div><div class="sk" style="height:12px;margin-top:10px"></div><div class="sk" style="height:12px;width:90%;margin-top:8px"></div><div class="sk" style="height:84px;margin-top:12px"></div></section>`;
-let skT;
+let skT,repSeen=false;
+/* スケルトンはページを開いてから最初の1回だけ。2回目からはすぐに中身を出す */
 function renderRepEnter(){
   const el=document.getElementById("s-rep");clearTimeout(skT);el.classList.remove("ready");
-  if(!booted||RM.matches){renderRep();return}
+  if(!booted||RM.matches||repSeen){repSeen=true;renderRep();return}
+  repSeen=true;
   el.innerHTML=SKEL;
   skT=setTimeout(()=>{if(state.tab!=="rep")return;renderRep();void el.offsetWidth;el.classList.add("ready");setTimeout(()=>el.classList.remove("ready"),300)},800);
 }
@@ -686,11 +724,19 @@ dragClose("pgrab","psheet",()=>closePerson());
 function openShow(){
   closeShare();const R=reportData(),S=sections(R);
   const el=document.getElementById("show");
-  el.innerHTML=`<div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（14日間）　本人が選んだ範囲を表示しています</p></div>
+  el.innerHTML=`<div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
    <button class="btn p" style="margin-top:16px" onclick="closeShow()">閉じる</button>`;
   fullIn(el);
 }
+/* PDFで保存する：選んだ範囲の「主治医に見せる」画面を開き、その画面だけを印刷する */
+function savePdf(){
+  if(typeof window.print!=="function"){pdfOff();return}
+  openShow();
+  const de=document.documentElement,off=()=>{de.classList.remove("printing");removeEventListener("afterprint",off)};
+  setTimeout(()=>{de.classList.add("printing");addEventListener("afterprint",off);try{window.print()}catch(e){off();pdfOff();closeShow();openShare()}},RM.matches?0:320);
+}
+function pdfOff(){const b=document.getElementById("pdfBtn");b.disabled=true;b.style.opacity=".45";document.getElementById("pdfNote").hidden=false}
 
 /* ===== 画面：設定（家族・支援者との共有） ===== */
 const SCOPE=[["status","記録の有無（書いた・書かない・記録がない）"],["sleep","眠った時間帯と睡眠時間"],["steps","歩数"],["words","ひとこと"],["report","診察前レポートの要点"]];
@@ -704,34 +750,45 @@ function renderSet(){
   <div class="h1">設定</div>
   <section class="card set" id="people"><div class="title2" style="margin-bottom:2px">共有する相手</div>
     <p class="hint">見せる相手と範囲は、あなたが決めます。いつでも止められます。</p>
-    ${state.people.map((p,i)=>`<div class="prow"><button class="pmain" onclick="openPerson(${i})"><span class="pname">${esc(p.name)}<span class="tag">${p.role}</span></span><span class="psub">${p.on?"共有中："+scopeText(p):"共有していません"}</span></button>
-      <button class="sw" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}との共有" onclick="togglePerson(${i})"><i></i></button></div>`).join("")}
+    ${peopleRows()}
   </section>
   <section class="card set"><div class="title2" style="margin-bottom:4px">データ</div>
     <div class="row">ヘルスケアとの連携<span class="v">デモでは使いません</span></div>
-    <div class="row">表示中のデータ<span class="v">${LABEL}（${START.getMonth()+1}月〜${TODAY.getMonth()+1}月）</span></div>
-    <div class="row">次の診察日<span class="v">${md(TODAY)}</span></div></section>
+    <div class="row">表示中のデータ<span class="v">${LABEL}（3月15日〜11月30日）と、12月1日以降の架空のデータ</span></div>
+    <div class="row">診察日<span class="v">${md(VISIT)}</span></div></section>
   <section class="card set"><div class="title2" style="margin-bottom:2px">デモの日付</div>
-    <p class="hint">デモ用の設定です。選んだ日が「今日（診察日）」になるように、データ全体の日付をずらして表示します。</p>
+    <p class="hint">選んだ日を「今日」として表示します。診察日（12月4日）と空白の日付は変わりません。12月1日以降は架空のデータです。</p>
     <div class="row">今日の日付<input type="date" class="pin" style="width:auto;margin:0 0 0 auto" value="${ymd(TODAY)}" min="${DEMO_MIN}" max="${DEMO_MAX}" onchange="setDemoDate(this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:6px"><button class="btn o" style="margin:0;flex:1;padding:10px;font-size:13px" onclick="setDemoDate(ymd(new Date()))">端末の今日に合わせる</button><button class="btn o" style="margin:0;flex:1;padding:10px;font-size:13px" onclick="setDemoDate(DEMO_DEFAULT)">12月4日に戻す</button></div></section>
   <section class="card"><div class="title2">このデモについて</div>
-    <p class="hint" style="margin-top:6px">空白カルテのデモです。${LABEL}で動いています。入力した内容や共有の設定は保存せず、ページを開き直すと元に戻ります。実際に相手へ送ることはしません。</p>
+    <p class="hint" style="margin-top:6px">空白カルテのデモです。${LABEL}で動いています。12月1日以降は、デモのために作った架空のデータです。入力した内容や共有の設定は保存せず、ページを開き直すと元に戻ります。実際に相手へ送ることはしません。</p>
     <p class="hint" style="margin-top:6px">医療機器ではありません。診断・評価・治療の提案は行いません。</p>
     <button class="btn o" style="margin-top:12px" onclick="resetDemo()">最初の状態に戻す</button></section>
   <p class="note" style="text-align:center">空白カルテ デモ v0.3</p>`;
   if(state.focus==="people"){state.focus=null;document.getElementById("s-set").scrollTop=0}
 }
-function togglePerson(i){const p=state.people[i];p.on=!p.on;renderSet();toast(p.on?`${p.name}との共有を始めました`:`${p.name}との共有を止めました`)}
-function setPersonName(i,v){const p=state.people[i];p.name=v.trim()||p.name;document.getElementById("personT").textContent=`${p.name}に見せる範囲`;renderSet()}
+/* 共有する相手の行（設定とレポートのシートで共通）。名前と役割が同じ語のときはバッジを出さない */
+const peopleRows=()=>state.people.map((p,i)=>`<div class="prow"><button class="pmain" onclick="openPerson(${i})"><span class="pname">${esc(p.name)}${p.name!==p.role?`<span class="tag">${p.role}</span>`:""}</span><span class="psub">${p.on?"共有中："+scopeText(p):"共有していません"}</span></button>
+      <button class="sw" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}との共有" onclick="togglePerson(${i})"><i></i></button></div>`).join("");
+function refreshPeople(){renderSet();const f=document.getElementById("familyList");if(f&&!document.getElementById("familyOv").hidden)f.innerHTML=peopleRows()}
+function togglePerson(i){const p=state.people[i];p.on=!p.on;refreshPeople();toast(p.on?`${p.name}との共有を始めました`:`${p.name}との共有を止めました`)}
+function setPersonName(i,v){const p=state.people[i];p.name=v.trim()||p.name;document.getElementById("personT").textContent=`${p.name}に見せる範囲`;refreshPeople()}
+/* レポートの「家族・支援者と共有する範囲を決める」：主治医に見せると同じく下からシートを出す */
+function openFamily(){
+  document.getElementById("familyList").innerHTML=peopleRows();
+  const sh=document.getElementById("fsheet");sh.style.transform="";sh.scrollTop=0;
+  layerIn(document.getElementById("familyOv"));
+}
+function closeFamily(done){layerOut(document.getElementById("familyOv"),done)}
 function openPerson(i){
+  const fo=document.getElementById("familyOv");if(!fo.hidden){closeFamily(()=>openPerson(i));return}
   state.pi=i;const p=state.people[i];
   document.getElementById("personT").textContent=`${p.name}に見せる範囲`;
   document.getElementById("personBody").innerHTML=`
     <label class="hint" style="display:block;margin-top:6px" for="pin">相手の呼び方</label>
     <input class="pin" id="pin" value="${esc(p.name)}" onchange="setPersonName(${i},this.value)">
     ${p.role==="支援者"?'<p class="hint" style="margin-top:4px">担当が替わったときは、ここで新しい担当者に付け替えます。前の担当者には見えなくなります。</p>':""}
-    <div style="margin:10px 0 4px">${SCOPE.map(([k,l])=>`<label class="chk" style="font-size:14.5px;padding:6px 0">${cbx(p.scope[k],`state.people[${i}].scope['${k}']=this.checked;renderSet()`)}${l}</label>`).join("")}</div>`;
+    <div style="margin:10px 0 4px">${SCOPE.map(([k,l])=>`<label class="chk" style="font-size:14.5px;padding:6px 0">${cbx(p.scope[k],`state.people[${i}].scope['${k}']=this.checked;refreshPeople()`)}${l}</label>`).join("")}</div>`;
   const sh=document.getElementById("psheet");sh.style.transform="";sh.scrollTop=0;
   layerIn(document.getElementById("personOv"));
 }
@@ -749,18 +806,15 @@ function previewPerson(){
   if(p.scope.words){const w=days.slice(from,TI+1).filter(d=>d.status==="rec"&&d.word).reverse();parts.push(`<div class="sec"><h3>ひとこと</h3><ul class="words">${w.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}</span></li>`).join("")||"<li>この期間のひとことはありません。</li>"}</ul></div>`)}
   if(p.scope.report)parts.push(`<div class="sec"><h3>診察前レポートの要点</h3>${S.point}</div>`);
   el.innerHTML=`<div class="viewbar">${esc(p.name)}から見える画面</div>
-   <div class="rep-h"><h2>共有されている記録</h2><p>${md(days[from].date)}〜${md(TODAY)}　本人が選んだ範囲だけを表示しています</p></div>
+   <div class="rep-h"><h2>共有されている記録</h2><p>${md(days[from].date)}〜${md(days[Math.min(TI,di(VISIT))].date)}　本人が選んだ範囲だけを表示しています</p></div>
    ${p.on?(parts.join("")||'<p class="hint" style="margin-top:12px">見せる項目が選ばれていません。</p>'):'<p class="hint" style="margin-top:12px">いまは共有を止めています。相手には何も表示されません。</p>'}
-   <button class="btn p" style="margin-top:16px" onclick="closeShow();setTimeout(()=>openPerson(state.pi),RM.matches?0:240)">設定に戻る</button>`;
+   <button class="btn p" style="margin-top:16px" onclick="closeShow();setTimeout(()=>openPerson(state.pi),RM.matches?0:240)">見せる範囲に戻る</button>`;
   fullIn(el);
 }
 
 /* ===== 状態と操作 ===== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ASKS0=(()=>{if(RAW.meta.today===DATA_TODAY)return["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
-  /* 日付をずらしたときは、空白の時期に合わせて言い方を変える */
-  const g=GAPS.filter(x=>x.s>=TI-30).pop(),d=g?days[g.s].date:TODAY;
-  return["夜中に何度も目が覚めていた",`${d.getMonth()+1}月${d.getDate()>=15?"後半":"前半"}はほとんど外に出られなかった`,"ここ数日は少し外に出られている"]})();
+const ASKS0=["夜中に何度も目が覚めていた","11月後半はほとんど外に出られなかった","月末から少し外に出られている"];
 const state={syncAt:new Date(),people:PEOPLE0(),pi:0,tab:"today",mood:null,word:"",range:"2w",month:calMonth0(),sel:TI,gapView:null,focus:null,asks:ASKS0.map(t=>({t,on:false})),share:{point:true,gap:true,life:true,words:false,ask:true,long:false}};
 const TABS=[["today","きょう"],["body","からだ"],["cal","カレンダー"],["rep","レポート"],["set","設定"]];
 const RENDER={today:renderToday,body:renderBody,cal:renderCal,rep:renderRep,set:renderSet};
@@ -796,9 +850,16 @@ let booted=false;
 function vt(fn,type){
   if(!booted||RM.matches||!document.startViewTransition){fn();return}
   const de=document.documentElement;de.dataset.vt=type||"fade";
-  try{const t=document.startViewTransition(fn);t.ready.catch(()=>{});t.finished.finally(()=>{if(de.dataset.vt===(type||"fade"))delete de.dataset.vt})}
+  try{const t=document.startViewTransition(fn);curVT=t;t.ready.catch(()=>{});t.finished.finally(()=>{if(curVT===t)curVT=null;if(de.dataset.vt===(type||"fade"))delete de.dataset.vt})}
   catch(e){delete de.dataset.vt;fn()}
 }
+/* 切り替えの動きの最中に押されたときは、押した操作が html に届いてしまう。
+   動きが終わってから、押した位置のボタンを押し直す（「主治医に見せる」の1回目が効かないことへの対応） */
+let curVT=null;
+document.addEventListener("click",e=>{
+  if(!curVT||e.target!==document.documentElement)return;
+  const x=e.clientX,y=e.clientY;curVT.finished.finally(()=>{const el=document.elementFromPoint(x,y),b=el&&el.closest("button,label,input,a");if(b)b.click()});
+},true);
 function go(k,focus){vt(()=>goNow(k,focus),"fade")}
 /* 空白の前後の比較へ送る／戻る。日数の箱と見出しに同じ名前を付けて、箱が見出しに広がるようにする */
 const VTN="gaphead";
@@ -820,7 +881,9 @@ function goNow(k,focus){
   if(k==="cal"&&state.tab!=="cal")state.gapView=null;
   state.tab=k;state.focus=focus||null;
   for(const[t]of TABS)document.getElementById("s-"+t).hidden=t!==k;
-  (k==="rep"?renderRepEnter:RENDER[k])();renderTabs();if(!focus)document.getElementById("s-"+k).scrollTop=0;
+  (k==="rep"?renderRepEnter:RENDER[k])();renderTabs();
+  /* タブを切り替えたら先頭から見せる。Safari で位置が残ることがあるため、次の描画でももう一度戻す */
+  if(!focus){const s=document.getElementById("s-"+k);s.scrollTop=0;window.scrollTo(0,0);requestAnimationFrame(()=>{if(state.tab===k&&!state.focus)s.scrollTop=0})}
 }
 function pickMood(k){state.mood=k;const ta=document.getElementById("word");state.word=ta?ta.value:state.word;renderToday();document.getElementById("recCard").scrollIntoView({block:"nearest"})}
 function saveRec(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();toast("残しました")}
@@ -829,7 +892,12 @@ function closeRest(){renderToday();layerOut(document.getElementById("rest"))}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
 function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
-let tt;function toast(m){const el=document.getElementById("toast");el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),1600)}
+/* トースト：下タブのすぐ上に2秒だけ出す */
+let tt;function toast(m){const el=document.getElementById("toast");el.style.bottom=(document.getElementById("tabs").offsetHeight+10)+"px";el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),2000)}
+/* 「過去の4か月を見る」：からだへ移り、期間を4か月にする */
+function see4m(focus){state.range="4m";go("body",focus)}
+/* カレンダーの「今日」：今日の月に移り、今日を選ぶ */
+function calToday(){state.gapView=null;state.month=TODAY.getMonth();state.sel=TI;renderCal()}
 {const a=document.getElementById("asideDate");if(a)a.textContent=`${TODAY.getFullYear()}年${md(TODAY)}`}
 document.getElementById("restDate").textContent=mds(TODAY);
 go("today");booted=true;
