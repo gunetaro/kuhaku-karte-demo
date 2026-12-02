@@ -1038,7 +1038,7 @@ function saveRec(){
   saving=true;b.style.height=b.offsetHeight+"px";b.classList.add("saved");b.setAttribute("aria-label","残しています");
   b.innerHTML='<svg class="chkmk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   document.querySelectorAll("#recCard button,#recCard textarea").forEach(e=>e.disabled=true);
-  setTimeout(()=>{saving=false;saveRecNow()},800);
+  setTimeout(()=>{saving=false;saveRecNow()},450);
 }
 function saveRecNow(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();
   restText("rec",t.mood);layerIn(document.getElementById("rest"));ghostShow("rec",t.mood)}
@@ -1047,7 +1047,7 @@ const REST_SKIP=[document.getElementById("restH").innerHTML,document.getElementB
 let restKind=null;
 function restText(kind,m){restKind=kind;const h=document.getElementById("restH"),p=document.getElementById("restP");
   if(kind==="rec"){h.innerHTML=`「${MOODS[m]}」で<br>残しました。`;p.innerHTML="今日の記録として残ります。<br>あとから選び直せます。"}else{h.innerHTML=REST_SKIP[0];p.innerHTML=REST_SKIP[1]}}
-function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();restText("skip");layerIn(document.getElementById("rest"));ghostShow("skip");pkSide=null;pkArm(pkWait(PK_FIRST))}
+function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();renderToday();restText("skip");layerIn(document.getElementById("rest"));ghostShow("skip");pkSide=null;pkArm(pkWait(PK_FIRST))}
 function closeRest(){ghostStop();pkStop();renderToday();layerOut(document.getElementById("rest"))}
 /* おばけ：5本の中から毎回1本を選ぶ（直前と同じものは避ける）。1回だけ再生し、字幕まで見せたら横へ帰っていく。
    動画は ghost/ の別ファイル。ページを開いて少ししてから読み込み、最初の表示を重くしない */
@@ -1101,9 +1101,10 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const v=id=>{
   if(v("show"))closeShow();else if(v("personOv"))closePerson();else if(v("familyOv"))closeFamily();else if(v("shareOv"))closeShare()});
 for(const ev of["pointerdown","keydown","wheel","touchstart"])document.addEventListener(ev,pkKick,{capture:true,passive:true});
 document.addEventListener("scroll",pkKick,{capture:true,passive:true});
-function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
+/* 選び直す：記録した気分とひとことは入力欄に戻し、選び直せるようにする（「書かない」から戻したときは空のまま） */
+function undoToday(){const t=today(),r=t.status==="rec";state.mood=r?t.mood:null;state.word=r&&t.word?t.word:"";t.status="today";t.mood=null;t.word=null;renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
-function resetDemo(){undoToday();state.rep.mode="visit";state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
+function resetDemo(){undoToday();state.mood=null;state.word="";state.rep.mode="visit";state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
 /* トースト：下タブのすぐ上に2秒だけ出す */
 let tt,tt2;function toast(m){clearTimeout(tt2);const el=document.getElementById("toast");el.style.bottom=(document.getElementById("tabs").offsetHeight+10)+"px";el.textContent=m;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>{el.classList.remove("on");tt2=setTimeout(()=>{el.textContent=""},300)},2000)}
 /* 「過去の4か月を見る」：からだへ移り、期間を4か月にする */
