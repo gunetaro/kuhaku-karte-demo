@@ -179,6 +179,23 @@ td small{display:block;color:var(--sub);font-size:10.5px}
 .words{background:#f4f5f9;border-radius:12px;padding:10px 12px}
 .words li{list-style:none;font-size:13px;padding:3px 0}
 .words li span{color:var(--sub);font-size:11px;margin-left:6px}
+/* レポート：各セクションの最初の1行（結論）と、ラベルの下の1項目1行 */
+.sec p.lead{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.7;margin-bottom:6px}
+.sec p.lab{font-size:12.5px;color:var(--sub);margin-top:8px}
+.items{list-style:none;margin:2px 0 4px}
+.items li{font-size:13px;line-height:1.7;padding-left:1em;text-indent:-1em}
+.items li::before{content:"・"}
+.items .nb{display:inline-block;text-indent:0}
+/* 記録の有無の凡例：1行に1つ */
+.stl{list-style:none;display:grid;gap:3px;margin:4px 0 10px;font-size:12px;color:var(--sub);line-height:1.5}
+.stl li{display:flex;align-items:center;gap:7px}
+.stl b{color:var(--ink);font-weight:700}
+/* 「記録した日」：押すと日付と気分の一覧を開く */
+button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)}
+.kx .tri{display:inline-block;margin-left:4px;font-size:9px;transition:transform .2s ease}
+.kx[aria-expanded="true"] .tri{transform:rotate(180deg)}
+.reclist{margin:6px 0 4px}
+.reclist[hidden]{display:none}
 .chk{display:flex;align-items:flex-start;gap:8px;font-size:13px;padding:5px 0;line-height:1.6}
 .chk input{width:18px;height:18px;margin-top:2px;accent-color:var(--navy);flex:none}
 /* チェック：入れたときに印を描く */
@@ -449,7 +466,7 @@ function statusStrip(from,to){
   const W=340,P={l:40,r:6},n=to-from+1,x=i=>P.l+(i-from)*(W-P.l-P.r)/Math.max(1,n-1);
   let o=`<svg class="ch" viewBox="0 0 ${W} 34" role="img" aria-label="記録の有無">`;
   for(const g of GAPS){if(g.e<from||g.s>to)continue;const a=x(Math.max(g.s,from))-3,b=x(Math.min(g.e,to))+3;o+=`<rect x="${a}" y="0" width="${b-a}" height="34" fill="var(--band)"/>`}
-  o+=`<text x="${P.l-5}" y="12" font-size="9" fill="#9aa0b2" text-anchor="end">記録</text><text x="${P.l-5}" y="28" font-size="9" fill="#9aa0b2" text-anchor="end">書かない</text>`;
+  o+=`<text x="${P.l-5}" y="12" font-size="9" fill="#9aa0b2" text-anchor="end">記録した</text><text x="${P.l-5}" y="28" font-size="9" fill="#9aa0b2" text-anchor="end">書かない</text>`;
   const sp=(W-P.l-P.r)/Math.max(1,n-1),w=n>40?sp+.3:4;
   for(let i=from;i<=to;i++){const s=days[i].status;if(s==="rec")o+=`<rect x="${x(i)-w/2}" y="4" width="${w}" height="11" rx="${n>40?0:1}" fill="var(--navy)"${n>40?' opacity=".8"':""}/>`;if(s==="skip")o+=n>40?`<rect x="${x(i)-w/2}" y="21" width="${w}" height="8" fill="var(--skip)" opacity=".8"/>`:`<circle cx="${x(i)}" cy="25" r="3.2" fill="var(--skip)"/>`}
   return o+"</svg>";
@@ -640,23 +657,42 @@ function reportData(){
 }
 /* 眠り始めた時刻：awake を除き、60分より長く間が空いたところを眠りの切れ目とする */
 function blockStarts(i){const st=[];let prev=-99;days[i].sl.segments.filter(z=>z[2]!=="awake").forEach(z=>{if(z[0]-prev>60)st.push(z[0]);prev=z[1]});return st}
-function spreadText(g){
+/* 空白の間の眠り始めた時刻の幅と、眠りが2回以上に分かれた日数 */
+function spreadData(g){
   const all=[];let multi=0;
   for(let i=g.s;i<=g.e;i++){const b=blockStarts(i);all.push(...b);if(b.length>1)multi++}
-  if(!all.length)return"";
+  if(!all.length)return null;
   const lo=Math.min(...all),hi=Math.max(...all),hh=m=>{const t=(m+18*60)%1440;return`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`};
-  return`この間、眠り始めた時刻は${hh(lo)}から${hh(hi)}まで、日によって${Math.round((hi-lo)/60)}時間ほどずれていました。${multi?`${multi}日は、眠りが2回以上に分かれていました。`:""}`;
+  return{lo:hh(lo),hi:hh(hi),h:Math.round((hi-lo)/60),multi};
 }
-function sections(R){
+/* 記録の有無の凡例（3つの画面で共通）。strip＝レポートの図、dots＝丸の並び */
+function stLegend(kind){
+  const sw=kind==="dots"?[mk("rec",1),mk("skip",1),mk("none",1)]:['<i style="width:12px;height:9px;background:var(--navy);display:inline-block;border-radius:1px;flex:none"></i>','<i style="width:8px;height:8px;border-radius:50%;background:var(--skip);display:inline-block;flex:none"></i>','<i style="width:14px;height:10px;background:var(--band);display:inline-block;border-radius:2px;flex:none"></i>'];
+  return`<ul class="stl">${[["記録した","気分やひとことを残した日"],["書かない","「今日は書かない」を選んだ日"],["記録がない","アプリを開かなかった日"]].map(([a,b],k)=>`<li>${sw[k]}<span><b>${a}</b>：${b}</span></li>`).join("")}</ul>`;
+}
+/* 「記録した日」の一覧を開く・閉じる */
+function recToggle(btn){const l=btn.closest(".kpis").nextElementSibling,on=l.hidden;l.hidden=!on;btn.setAttribute("aria-expanded",String(on))}
+/* o.words：ひとことを見せるか。o.withPoint：同じ画面に要点（記録した日の一覧）を出すか。o.wt：ひとことの見出し */
+function sections(R,o={}){
+  o=Object.assign({words:true,withPoint:true,wt:"ご本人のことば"},o);
   const g=R.gap,a=g&&days[g.s].date,b=g&&days[g.e].date;
+  const recs=R.cur.filter(d=>d.status==="rec"),sp=g&&spreadData(g);
   const point=g?`${md(a)}〜${md(b)}の${g.len}日間、記録がありませんでした。この間の睡眠は1日平均${f1(g.inSleep)}時間で、中途覚醒は1晩に平均${f1(g.inWakes)}回ありました。歩数は1日平均${fmt(g.inSteps)}歩で、その前の7日（${fmt(g.preSteps)}歩）の約${Math.max(1,Math.round(g.preSteps/g.inSteps))}分の1でした。`:`この期間に2日以上の空白はありませんでした。`;
   const words=R.cur.filter(d=>d.status==="rec"&&d.word).reverse();
   const asks=state.asks.filter(x=>x.on).map(x=>x.t);
   return{
    point:`<div class="point"><b>要点</b>${point}</div>
-     <div class="kpis"><div class="kpi"><div class="l">記録した日</div><div class="v num">${R.c.rec}<small>日</small></div></div><div class="kpi"><div class="l">「書かない」日</div><div class="v num">${R.c.skip}<small>日</small></div></div><div class="kpi"><div class="l">記録がない日</div><div class="v num">${R.c.none}<small>日</small></div></div></div>`,
-   gap:g?`<div class="sec"><h3>空白の期間</h3><p>アプリを開かなかった期間：${R.gs.map(x=>`${mds(days[x.s].date)}〜${mds(days[x.e].date)}（${x.len}日）`).join("、")}</p><p style="margin-top:4px">${g.skipBefore?`最も長い空白の直前に「書かない」が${g.skipBefore}日あります。`:""}${spreadText(g)}${g.resume!=null?`空白が明けて記録を再開するまで${g.resume}日でした。`:""}</p>${statusStrip(R.from,R.to)}${sleepTimeline(R.from,R.to,150)}${stageLegend()}</div>`:"",
-   life:`<div class="sec"><h3>眠りと活動</h3><table class="lt"><tr><th></th><th>今回<span>（${R.to-R.from+1}日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
+     <div class="kpis"><button class="kpi kx" aria-expanded="false" onclick="recToggle(this)"><div class="l">記録した日<span class="tri" aria-hidden="true">▽</span></div><div class="v num">${R.c.rec}<small>日</small></div></button><div class="kpi"><div class="l">「書かない」日</div><div class="v num">${R.c.skip}<small>日</small></div></div><div class="kpi"><div class="l">記録がない日</div><div class="v num">${R.c.none}<small>日</small></div></div></div>
+     <ul class="words reclist" hidden>${recs.map(d=>`<li>${mds(d.date)}：${MOODS[d.mood]}${o.words&&d.word?`「${esc(d.word)}」`:""}</li>`).join("")||"<li>この期間に記録した日はありません。</li>"}</ul>`,
+   gap:`<div class="sec"><h3>空白の期間</h3>${g?`<p class="lead">2日以上の空白が${R.gs.length}回ありました。</p>
+     <p class="lab">アプリを開かなかった期間：</p><ul class="items">${R.gs.map(x=>`<li>${mds(days[x.s].date)}〜${mds(days[x.e].date)}（${x.len}日）</li>`).join("")}</ul>
+     <p class="lab">最も長い空白（${mds(a)}〜${mds(b)}）：</p><ul class="items">
+       <li>最も長い空白の直前：${g.skipBefore?`「書かない」が${g.skipBefore}日`:"「書かない」はありませんでした"}</li>
+       ${sp?`<li>眠り始めの時刻：${sp.lo}〜${sp.hi}<span class="nb">（日によって約${sp.h}時間のずれ）</span></li><li>眠りが2回以上に分かれた日：${sp.multi}日</li>`:""}
+       <li>空白が明けて記録を再開するまで：${g.resume!=null?`${g.resume}日`:"まだ再開していません"}</li></ul>`
+     :`<p class="lead">この期間に2日以上の空白はありませんでした。</p>`}
+     ${statusStrip(R.from,R.to)}${stLegend("strip")}${sleepTimeline(R.from,R.to,150)}${stageLegend()}</div>`,
+   life:`<div class="sec"><h3>眠りと活動</h3><p class="lead">今回の平均は睡眠${f1(R.now.sleep)}時間、歩数${fmt(R.now.steps)}歩です。前回は睡眠${f1(R.prev.sleep)}時間、歩数${fmt(R.prev.steps)}歩でした。</p><table class="lt"><tr><th></th><th>今回<span>（${R.to-R.from+1}日）</span></th><th>前回<span>（14日）</span></th><th>ふだん<span>（4か月）</span></th></tr>
      <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${f1(R.prev.sleep)}時間<small>${R.prev.sR[0]}〜${R.prev.sR[1]}</small></td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
      <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${f1(R.prev.wakes)}回</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
      <tr><td>睡眠中の心拍数</td><td class="num">${f1(R.now.shr)}拍</td><td class="num">${f1(R.prev.shr)}拍</td><td class="num">${f1(USUAL.shr)}拍</td></tr>
@@ -665,9 +701,12 @@ function sections(R){
      <tr><td>安静時心拍</td><td class="num">${Math.round(R.now.rhr)}拍</td><td class="num">${Math.round(R.prev.rhr)}拍</td><td class="num">${Math.round(USUAL.rhr)}拍</td></tr>
      <tr><td>夜間HRV</td><td class="num">${Math.round(R.now.hrv)}ms</td><td class="num">${Math.round(R.prev.hrv)}ms</td><td class="num">${Math.round(USUAL.hrv)}ms</td></tr></table>
      <p class="note">心拍数と呼吸数は睡眠中の平均です。歩数・安静時心拍・夜間HRVは${R.to===TI?`昨日までの${R.to-R.from}日`:`${R.to-R.from+1}日`}で計算しています。夜間HRVは日ごとの差が大きいため参考です。</p></div>`,
-   words:`<div class="sec"><h3>ご本人のことば<span class="tag">原文のまま</span></h3><ul class="words">${words.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}　${MOODS[d.mood]}</span></li>`).join("")||"<li>この期間のひとことはありません。</li>"}</ul></div>`,
-   ask:asks.length?`<div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選択</span></h3><ul style="padding-left:18px;font-size:13px;line-height:1.9">${asks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`:"",
-   long:`<div class="sec"><h3>直近4か月の空白</h3><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。この欄は制度申請の資料として書き出せる予定です（設計案）。</p></div>`
+   /* 要点の「記録した日」の一覧にひとことを載せるときは、ここでは日数だけを書き、原文は一覧に任せる */
+   words:`<div class="sec"><h3>${o.wt}${o.withPoint&&words.length?"":'<span class="tag">原文のまま</span>'}</h3>${!words.length?'<p class="lead">この期間のひとことはありません。</p>'
+     :o.withPoint?`<p class="lead">ひとことを残した日は${words.length}日です。</p><p class="note" style="margin-top:2px">原文は「記録した日」の一覧に気分と並べて載せています。</p>`
+     :`<p class="lead">ひとことを残した日は${words.length}日です。</p><ul class="words">${words.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}　${MOODS[d.mood]}</span></li>`).join("")}</ul>`}</div>`,
+   ask:`<div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選択</span></h3>${asks.length?`<ul style="padding-left:18px;font-size:13px;line-height:1.9">${asks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:'<p class="lead">診察で伝えたいことは選んでいません。</p>'}</div>`,
+   long:`<div class="sec"><h3>直近4か月の空白</h3><p class="lead">${(n=>n?`直近4か月に2日以上の空白が${n}回ありました。`:"直近4か月に2日以上の空白はありませんでした。")(GAPS.filter(x=>x.s>=W4).length)}</p><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。この欄は制度申請の資料として書き出せる予定です（設計案）。</p></div>`
   };
 }
 const DISC=`<p class="disc">このレポートは、ご本人の記録と端末データを時系列に整理したものです。診断・評価・治療の提案は含みません。判断は医師が行います。数値はルールで計算し、文章は決まった型に数値を当てはめて作っています。</p>`;
@@ -722,7 +761,7 @@ function dragClose(gid,sid,close){
 dragClose("grab","sheet",()=>closeShare());
 dragClose("pgrab","psheet",()=>closePerson());
 function openShow(){
-  closeShare();const R=reportData(),S=sections(R);
+  closeShare();const R=reportData(),S=sections(R,{words:state.share.words,withPoint:state.share.point});
   const el=document.getElementById("show");
   el.innerHTML=`<div class="rep-h"><h2>診察前レポート</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
@@ -797,13 +836,17 @@ function fullIn(el){clearTimeout(el._t);el.classList.remove("out","in");el.hidde
 function closeShow(){const el=document.getElementById("show");clearTimeout(el._t);el.classList.remove("in");if(RM.matches){el.hidden=true;return}el.classList.add("out");el._t=setTimeout(()=>{el.hidden=true;el.classList.remove("out")},230)}
 function previewPerson(){
   const p=state.people[state.pi];closePerson();
-  const el=document.getElementById("show"),from=di(PREV_VISIT)+1,S=sections(reportData());
+  const el=document.getElementById("show"),from=di(PREV_VISIT)+1,S=sections(reportData(),{words:p.scope.words,withPoint:p.scope.report});
   const c={rec:0,skip:0,none:0};days.slice(from,TI+1).forEach(d=>c[d.status]!=null&&c[d.status]++);
+  const full=days.slice(from,TI+1).filter(d=>d.status!=="today");
   const parts=[];
-  if(p.scope.status)parts.push(`<div class="sec"><h3>記録の有無</h3><div class="dots">${days.slice(from,TI+1).map(d=>`<div class="d">${mk(d.status)}<span>${d.date.getDate()}</span></div>`).join("")}</div><p class="note">記録した日 ${c.rec}日　書かないことを選んだ日 ${c.skip}日　記録がない日 ${c.none}日</p></div>`);
-  if(p.scope.sleep)parts.push(`<div class="sec"><h3>眠った時間帯と睡眠時間</h3>${sleepTimeline(from,TI,190)}${stageLegend()}<p class="note">睡眠時間の平均 ${f1(avg(days.slice(from,TI+1).map(d=>d.sleep)))}時間</p></div>`);
-  if(p.scope.steps)parts.push(`<div class="sec"><h3>歩数</h3>${lineChart({from,to:TI,key:"steps",color:"var(--step)",light:"var(--step-l)",min:0,max:14000,ticks:[0,5000,10000],showMA:false,h:110,label:"歩数"})}</div>`);
-  if(p.scope.words){const w=days.slice(from,TI+1).filter(d=>d.status==="rec"&&d.word).reverse();parts.push(`<div class="sec"><h3>ひとこと</h3><ul class="words">${w.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}</span></li>`).join("")||"<li>この期間のひとことはありません。</li>"}</ul></div>`)}
+  if(p.scope.status)parts.push(`<div class="sec"><h3>記録の有無</h3><p class="lead">記録した日は${c.rec}日、「書かない」は${c.skip}日、記録がない日は${c.none}日です。</p><div class="dots">${days.slice(from,TI+1).map(d=>`<div class="d">${mk(d.status)}<span>${d.date.getDate()}</span></div>`).join("")}</div>${stLegend("dots")}</div>`);
+  if(p.scope.sleep)parts.push(`<div class="sec"><h3>眠った時間帯と睡眠時間</h3><p class="lead">睡眠時間の平均は${f1(avg(days.slice(from,TI+1).map(d=>d.sleep)))}時間です。</p>${sleepTimeline(from,TI,190)}${stageLegend()}</div>`);
+  if(p.scope.steps)parts.push(`<div class="sec"><h3>歩数</h3><p class="lead">1日平均${fmt(avg(full.map(d=>d.steps)))}歩です（${full.length===days.slice(from,TI+1).length?`${full.length}日`:`昨日までの${full.length}日`}）。</p>${lineChart({from,to:TI,key:"steps",color:"var(--step)",light:"var(--step-l)",min:0,max:14000,ticks:[0,5000,10000],showMA:false,h:110,label:"歩数"})}</div>`);
+  /* ひとこと：要点（記録した日の一覧）も見せるときは日数だけにし、原文は一覧に任せる */
+  if(p.scope.words){const w=days.slice(from,TI+1).filter(d=>d.status==="rec"&&d.word).reverse();parts.push(`<div class="sec"><h3>ひとこと</h3>${!w.length?'<p class="lead">この期間のひとことはありません。</p>'
+    :p.scope.report?`<p class="lead">ひとことを残した日は${w.length}日です。</p><p class="note" style="margin-top:2px">原文は「記録した日」の一覧に気分と並べて載せています。</p>`
+    :`<p class="lead">ひとことを残した日は${w.length}日です。</p><ul class="words">${w.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}</span></li>`).join("")}</ul>`}</div>`)}
   if(p.scope.report)parts.push(`<div class="sec"><h3>診察前レポートの要点</h3>${S.point}</div>`);
   el.innerHTML=`<div class="viewbar">${esc(p.name)}から見える画面</div>
    <div class="rep-h"><h2>共有されている記録</h2><p>${md(days[from].date)}〜${md(days[Math.min(TI,di(VISIT))].date)}　本人が選んだ範囲だけを表示しています</p></div>
