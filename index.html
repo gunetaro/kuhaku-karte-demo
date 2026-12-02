@@ -274,6 +274,10 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 @keyframes rtIn{from{opacity:0;transform:translateY(6px)}}
 .rest p{font-size:13.5px;color:var(--sub);line-height:1.9;margin-top:14px}
 /* トースト：下タブのすぐ上に出す（bottom は表示のたびに下タブの高さから決める） */
+/* のぞきに来るおばけ（隠し演出）：「書かない」の受け取り画面の左右の下の端に出る。押しても下の画面のじゃまをしない */
+.peek{position:absolute;bottom:0;width:min(42%,180px,21vh);z-index:31;pointer-events:none}
+.peek.l{left:0}.peek.r{right:0}
+.peek img{display:block;width:100%;height:auto}
 .toast{position:absolute;left:50%;bottom:72px;transform:translate(-50%,12px);background:var(--navy);color:#fff;font-size:13px;padding:9px 16px;border-radius:99px;z-index:40;opacity:0;transition:opacity .2s ease,transform .24s ease;pointer-events:none;white-space:nowrap;box-shadow:0 6px 18px rgba(13,22,69,.18)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .set .row{font-size:14px}
@@ -379,6 +383,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     </div>
 
     <div class="full" id="show" hidden></div>
+    <div class="peek" id="peek" hidden aria-hidden="true"><img id="peekImg" alt=""></div>
     <div class="toast" id="toast" role="status"></div>
   </div>
 </div>
@@ -1003,10 +1008,11 @@ function saveRecNow(){const t=today();t.status="rec";t.mood=state.mood;t.word=(s
   restText("rec",t.mood);layerIn(document.getElementById("rest"));ghostShow("rec",t.mood)}
 /* 受け取り画面の文：書かないとき／記録したとき */
 const REST_SKIP=[document.getElementById("restH").innerHTML,document.getElementById("restP").innerHTML];
-function restText(kind,m){const h=document.getElementById("restH"),p=document.getElementById("restP");
+let restKind=null;
+function restText(kind,m){restKind=kind;const h=document.getElementById("restH"),p=document.getElementById("restP");
   if(kind==="rec"){h.innerHTML=`「${MOODS[m]}」で<br>残しました。`;p.innerHTML="今日の記録として残ります。<br>あとから選び直せます。"}else{h.innerHTML=REST_SKIP[0];p.innerHTML=REST_SKIP[1]}}
-function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();restText("skip");layerIn(document.getElementById("rest"));ghostShow("skip")}
-function closeRest(){ghostStop();renderToday();layerOut(document.getElementById("rest"))}
+function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();restText("skip");layerIn(document.getElementById("rest"));ghostShow("skip");pkSide=null;pkArm(PK_FIRST)}
+function closeRest(){ghostStop();pkStop();renderToday();layerOut(document.getElementById("rest"))}
 /* おばけ：5本の中から毎回1本を選ぶ（直前と同じものは避ける）。1回だけ再生し、字幕まで見せたら横へ帰っていく。
    動画は ghost/ の別ファイル。ページを開いて少ししてから読み込み、最初の表示を重くしない */
 const GH_N=5,GH_PLAY=5100,GH=[];let ghLast=-1,ghT=[],ghURL=null,ghWebp=null;
@@ -1015,7 +1021,8 @@ const ghPath=(k,ext,kind)=>`ghost/${kind==="rec"?"r":"g"}0${k+1}.${ext}`;const G
   i.src="data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";})();
 function ghPreload(){for(const kind of["skip","rec"])for(let k=0;k<GH_N;k++){const e=(kind==="rec"?GR:GH)[k]={};
   fetch(ghPath(k,"webp",kind)).then(r=>r.ok?r.blob():null).then(b=>{e.webp=b}).catch(()=>{});
-  const s=new Image();s.src=ghPath(k,"png",kind);}}
+  const s=new Image();s.src=ghPath(k,"png",kind);}
+  for(const d of["l","r"])fetch(`ghost/peek_${d}.webp`).then(r=>r.ok?r.blob():null).then(b=>{PK[d]=b}).catch(()=>{});}
 setTimeout(ghPreload,1200);
 function ghostStop(){ghT.forEach(clearTimeout);ghT=[];if(ghURL){URL.revokeObjectURL(ghURL);ghURL=null}}
 function ghostShow(kind,mood){
@@ -1033,6 +1040,23 @@ function ghostShow(kind,mood){
 function ghostLeave(){const box=document.getElementById("ghost");if(!box.classList.contains("in"))return;box.className="ghost in leave"}
 /* 画面を押すと、途中を飛ばして帰っていくところへ進む */
 function ghostSkip(){const box=document.getElementById("ghost");if(box.classList.contains("in")&&!box.classList.contains("leave")){if(box.classList.contains("self")){ghostStop();box.className="ghost";return}ghT.forEach(clearTimeout);ghT=[];ghostLeave()}}
+/* のぞき（隠し演出）：「書かない」の受け取り画面を開いたまま10秒さわらないと、おばけが左右どちらかの下の端から様子を見に来る。
+   1回目の向きはランダムで、そのあとは25秒ごとに左右を交互にする。画面をさわると、また10秒から数え直す。閉じたら止める */
+const PK_FIRST=10000,PK_EVERY=25000,PK_PLAY=5400,PK={};let pkT=null,pkH=null,pkSide=null,pkURL=null;
+function pkOpen(){return restKind==="skip"&&!document.getElementById("rest").hidden}
+function pkOk(){return pkOpen()&&!RM.matches&&ghWebp!==false&&!document.hidden}
+function pkArm(ms){clearTimeout(pkT);pkT=pkOpen()?setTimeout(pkFire,ms):null}
+function pkFire(){if(!pkOk()){pkArm(PK_FIRST);return}
+  pkSide=pkSide===null?(Math.random()<.5?"l":"r"):(pkSide==="l"?"r":"l");
+  const box=document.getElementById("peek"),img=document.getElementById("peekImg"),b=PK[pkSide];
+  pkHide();box.className="peek "+pkSide;
+  if(b){pkURL=URL.createObjectURL(b);img.src=pkURL}else img.src=`ghost/peek_${pkSide}.webp?t=${Date.now()}`;
+  box.hidden=false;pkH=setTimeout(pkHide,PK_PLAY);pkArm(PK_EVERY)}
+function pkHide(){clearTimeout(pkH);document.getElementById("peek").hidden=true;document.getElementById("peekImg").removeAttribute("src");if(pkURL){URL.revokeObjectURL(pkURL);pkURL=null}}
+function pkStop(){clearTimeout(pkT);pkT=null;pkHide()}
+function pkKick(){if(pkT)pkArm(PK_FIRST)}
+for(const ev of["pointerdown","keydown","wheel","touchstart"])document.addEventListener(ev,pkKick,{capture:true,passive:true});
+document.addEventListener("scroll",pkKick,{capture:true,passive:true});
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
 function resetDemo(){undoToday();state.rep.mode="visit";state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
