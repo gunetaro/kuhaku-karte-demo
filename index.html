@@ -250,7 +250,7 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 .ringwait{stroke-dasharray:0 var(--c)}
 .ringgrow{animation:ringGrow .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ringGrow{from{stroke-dasharray:0 var(--c)}}
-.rest{position:absolute;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+.rest{position:absolute;inset:0;background:var(--bg);z-index:30;overflow-x:clip;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
 .rest[hidden]{display:none}
 .rest{opacity:0;transition:opacity .3s ease}
 .rest.on{opacity:1}
@@ -263,7 +263,8 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 .rest h2{font-size:20px;color:var(--navy);line-height:1.6}
 /* 「書かない」を受け取る画面のおばけ：出てきて、字幕まで再生したら横へ帰っていく */
 .ghost{width:240px;height:240px;margin:-10px 0 4px;position:relative}
-.ghost img{width:240px;height:240px;display:block;opacity:0}
+/* 動画は横長（2:1）。枠は240pxのまま、絵だけ左右にはみ出させて、画面の右端の外まで帰っていけるようにする */
+.ghost img{position:absolute;left:-120px;top:0;width:480px;height:240px;max-width:none;display:block;opacity:0}
 .ghost.in img{animation:ghIn .35s cubic-bezier(.2,.8,.2,1) both}
 .ghost.leave img{animation:ghOut 1.4s cubic-bezier(.4,0,.6,1) both}
 @keyframes ghIn{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
@@ -345,7 +346,7 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     <nav class="tabs" id="tabs" aria-label="画面の切り替え"></nav>
 
     <div class="rest" id="rest" hidden onclick="if(!event.target.closest('button'))ghostSkip()">
-      <div class="ghost" id="ghost" aria-hidden="true"><img id="ghostImg" alt="" width="240" height="240"></div>
+      <div class="ghost" id="ghost" aria-hidden="true"><img id="ghostImg" alt="" width="480" height="240"></div>
       <span class="rdate" id="restDate">11/30</span>
       <div class="rtext"><h2 id="restH">「書かない」を<br>受け取りました。</h2>
       <p id="restP">今日は記録しないことを選んだ日として残ります。<br>理由は要りません。<br><br>眠りや歩数は端末が預かっています。<br>残したくなったら、ここに戻ってきてください。</p></div>
@@ -1015,8 +1016,8 @@ function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS
 function closeRest(){ghostStop();pkStop();renderToday();layerOut(document.getElementById("rest"))}
 /* おばけ：5本の中から毎回1本を選ぶ（直前と同じものは避ける）。1回だけ再生し、字幕まで見せたら横へ帰っていく。
    動画は ghost/ の別ファイル。ページを開いて少ししてから読み込み、最初の表示を重くしない */
-/* GH_LEN：受け取りのおばけの動画の長さ（8.8秒）。ghEnd：その動画が終わる時刻 */
-const GH_LEN=8800;let ghEnd=0;
+/* GH_LEN：受け取りのおばけの動画の長さ（9.6秒）。ghEnd：その動画が終わる時刻 */
+const GH_LEN=9650;let ghEnd=0;
 const GH_N=5,GH_PLAY=5100,GH=[];let ghLast=-1,ghT=[],ghURL=null,ghWebp=null;
 const ghPath=(k,ext,kind)=>`ghost/${kind==="rec"?"r":"g"}0${k+1}.${ext}`;const GR=[];
 (function(){const i=new Image();i.onload=()=>{ghWebp=i.width>0};i.onerror=()=>{ghWebp=false};
