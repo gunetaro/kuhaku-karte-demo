@@ -178,7 +178,18 @@ svg.ch{display:block;width:100%;height:auto;overflow:visible}
 .kpi .l{font-size:10.5px;color:var(--sub)}
 .kpi .v{font-size:18px;font-weight:700;color:var(--navy)}
 .kpi .v small{font-size:10.5px;font-weight:500;color:var(--sub)}
-.sec{margin-top:18px}
+/* レポートの区切り：セクションの間は広めにあけ、線で区切る。情報は減らさず余白で休めるようにする */
+.sec{margin-top:30px;padding-top:22px;border-top:1px solid var(--line)}
+.sec h3{margin-bottom:10px}
+/* 記録の有無を色の濃さで並べた図（横＝週、縦＝曜日） */
+.heat{margin:16px 0 20px}
+.heat svg{display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.heat .cap{font-size:11.5px;color:var(--sub);margin-bottom:6px}
+.heat .hl{list-style:none;display:grid;gap:4px;margin-top:10px;font-size:12px;color:var(--ink)}
+.heat .hl li{display:flex;align-items:center;gap:6px}
+.heat .hl i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.heat .hn{font-size:11.5px;color:var(--sub);margin-top:6px;line-height:1.6}
+.longest{font-size:13px;font-weight:700;color:var(--ink);margin-top:4px}
 .sec h3{font-size:14.5px;color:var(--navy);border-left:3px solid var(--navy);padding-left:8px;margin-bottom:8px}
 .sec p{font-size:13px;line-height:1.8}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -297,6 +308,7 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 .pin{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px;margin-top:4px;color:var(--ink);background:#fafbfd}
 
 /* 眠りと活動の表：見出しと幅を途中で折らない */
+table.lt{margin:14px 0 6px}
 table.lt th{white-space:nowrap;vertical-align:bottom}
 table.lt th span{display:block;font-size:10.5px;font-weight:500}
 table.lt td small{white-space:nowrap}
@@ -642,7 +654,7 @@ function renderBody(){
 const CUF={};let bodyPlayed=false;
 function playBody(longR){
   const sv=document.querySelector("#s-body .card svg.ch");if(sv)sv.classList.add(longR?"grow-w":"grow-s");
-  const els=[],t0=performance.now(),D=700;
+  const els=[...document.querySelectorAll("#s-body [data-cu]")],t0=performance.now(),D=700;
   const step=now=>{const p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
     els.forEach(el=>{if(!el.isConnected)return;const k=el.dataset.cu;el.textContent=CUF[k](p<1?USUAL[k]*e:USUAL[k])});
     if(p<1&&els.some(el=>el.isConnected))requestAnimationFrame(step)};
@@ -721,6 +733,25 @@ function spreadData(g){
   const lo=Math.min(...all),hi=Math.max(...all),hh=m=>{const t=(m+18*60)%1440;return`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`};
   return{lo:hh(lo),hi:hh(hi),h:Math.round((hi-lo)/60),multi};
 }
+/* 記録の有無を色の濃さのマス目で描く。横＝週（日曜はじまり）、縦＝曜日。期間の外の日はマスを描かない。
+   19週（約4か月）を超えるときは、19週ずつ段を分けて下に並べ、マスが小さくなりすぎないようにする */
+const HEAT={rec:["var(--navy)",""],skip:["var(--skip)",""],none:["#eceef4","#d5d9e6"],today:["#fff","#b8bdd0"]};
+function heatMap(from,to){
+  const C=15,S=12,L=18,T=15,MAXC=19,d0=days[from].date,off=d0.getDay(),weeks=Math.ceil((to-from+1+off)/7),
+    cols=Math.min(weeks,MAXC),rows=Math.ceil(weeks/MAXC),BH=T+7*C+10,W=L+cols*C+14,H=rows*BH-10;
+  const c={rec:0,skip:0,none:0};
+  let o="",lab="";const last={};
+  for(let i=from;i<=to;i++){const k=i-from+off,w=Math.floor(k/7),band=Math.floor(w/MAXC),x=L+(w%MAXC)*C,y0=band*BH,y=y0+T+(k%7)*C,st=days[i].status,f=HEAT[st]||HEAT.none,dt=days[i].date;
+    if(c[st]!=null)c[st]++;
+    const toNext=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()-dt.getDate();
+    if((dt.getDate()===1||((i===from||(w%MAXC===0&&k%7===0))&&toNext>=17))&&(last[band]==null||x-last[band]>=C*2.4)){lab+=`<text x="${x}" y="${y0+10}" font-size="9.5" fill="#6b7391">${dt.getMonth()+1}月</text>`;last[band]=x}
+    o+=`<rect x="${x}" y="${y}" width="${S}" height="${S}" rx="2.5" fill="${f[0]}"${f[1]?` stroke="${f[1]}" stroke-width="1"`:""}><title>${mds(dt)} ${st==="rec"?"記録した":st==="skip"?"書かない":st==="today"?"今日（まだ記録していない）":"記録がない"}</title></rect>`}
+  for(let r=0;r<rows;r++)["日","","火","","木","","土"].forEach((w,k)=>{if(w)lab+=`<text x="${L-5}" y="${r*BH+T+k*C+9.5}" font-size="9" fill="#9aa0b2" text-anchor="end">${w}</text>`});
+  return`<figure class="heat"><div class="cap">${md(days[from].date)}〜${md(days[to].date)}の記録の有無（1マスが1日）</div>
+    <svg viewBox="0 0 ${W} ${H}" style="max-width:${W*1.25}px" role="img" aria-label="${md(days[from].date)}から${md(days[to].date)}までの記録の有無。記録した日${c.rec}日、書かない日${c.skip}日、記録がない日${c.none}日">${lab}${o}</svg>
+    <ul class="hl"><li><i style="background:var(--navy)"></i>記録した日</li><li><i style="background:var(--skip)"></i>書かない日</li><li><i style="background:#eceef4;box-shadow:inset 0 0 0 1px #d5d9e6"></i>記録がない日（アプリを開かなかった日）</li></ul>
+    <p class="hn">色が薄い日が、アプリを開かなかった日です。</p></figure>`;
+}
 /* 記録の有無の凡例（3つの画面で共通）。strip＝レポートの図、dots＝丸の並び */
 function stLegend(kind){
   const sw=kind==="dots"?[mk("rec",1),mk("skip",1),mk("none",1)]:['<i style="width:12px;height:9px;background:var(--navy);display:inline-block;border-radius:1px;flex:none"></i>','<i style="width:8px;height:8px;border-radius:50%;background:var(--skip);display:inline-block;flex:none"></i>','<i style="width:14px;height:10px;background:var(--band);display:inline-block;border-radius:2px;flex:none"></i>'];
@@ -740,14 +771,13 @@ function sections(R,o={}){
    point:`<div class="point"><b>要点</b>${point}</div>
      <div class="kpis"><button class="kpi kx" aria-expanded="false" onclick="recToggle(this)"><div class="l">記録した日<span class="tri" aria-hidden="true">▽</span></div><div class="v num">${R.c.rec}<small>日</small></div></button><div class="kpi"><div class="l">「書かない」日</div><div class="v num">${R.c.skip}<small>日</small></div></div><div class="kpi"><div class="l">記録がない日</div><div class="v num">${R.c.none}<small>日</small></div></div></div>
      <ul class="words reclist" hidden>${recs.map(d=>`<li>${mds(d.date)}：${MOODS[d.mood]}${o.words&&d.word?`「${esc(d.word)}」`:""}</li>`).join("")||"<li>この期間に記録した日はありません。</li>"}</ul>`,
-   gap:`<div class="sec"><h3>空白の期間</h3>${g?`<p class="lead">2日以上の空白が${R.gs.length}回ありました。</p>
-     <p class="lab">アプリを開かなかった期間：</p><ul class="items">${R.gs.map(x=>`<li>${mds(days[x.s].date)}〜${mds(days[x.e].date)}（${x.len}日）</li>`).join("")}</ul>
-     <p class="lab">最も長い空白（${mds(a)}〜${mds(b)}）：</p><ul class="items">
+   gap:`<div class="sec"><h3>空白の期間</h3>${g?`<p class="lead">2日以上の空白が${R.gs.length}回ありました。</p>`:`<p class="lead">この期間に2日以上の空白はありませんでした。</p>`}
+     ${heatMap(V?Math.min(W4,R.from):R.from,R.to)}
+     ${g?`<p class="longest">最も長い空白：${md(a)}〜${md(b)}（${g.len}日間）</p><ul class="items">
        <li>直前の「書かない」：${g.skipBefore?`${g.skipBefore}日`:"なし"}</li>
        ${sp?`<li>眠り始めの時刻：${sp.lo}〜${sp.hi}<span class="nb">（日によって約${sp.h}時間のずれ）</span></li><li>眠りが2回以上に分かれた日：${sp.multi}日</li>`:""}
-       <li>空白が明けて記録を再開するまで：${g.resume!=null?`${g.resume}日`:"まだ再開していません"}</li></ul>`
-     :`<p class="lead">この期間に2日以上の空白はありませんでした。</p>`}
-     ${statusStrip(R.from,R.to)}${stLegend("strip")}${LONG?sleepBand(R.from,R.to,170)+'<div class="legend"><span><i style="width:14px;height:0;border-top:2px solid var(--sleep);display:inline-block"></i>寝た時刻</span><span><i style="width:14px;height:0;border-top:2px dashed var(--sleep);display:inline-block"></i>起きた時刻</span></div>':sleepTimeline(R.from,R.to,150)+stageLegend()}</div>`,
+       <li>空白が明けて記録を再開するまで：${g.resume!=null?`${g.resume}日`:"まだ再開していません"}</li></ul>`:""}
+     <p class="lab" style="margin-top:18px">眠った時間帯</p>${LONG?sleepBand(R.from,R.to,170)+'<div class="legend"><span><i style="width:14px;height:0;border-top:2px solid var(--sleep);display:inline-block"></i>寝た時刻</span><span><i style="width:14px;height:0;border-top:2px dashed var(--sleep);display:inline-block"></i>起きた時刻</span></div>':sleepTimeline(R.from,R.to,150)+stageLegend()}</div>`,
    life:`<div class="sec"><h3>眠りと活動</h3><p class="lead">${V?"今回":"この期間"}の平均は睡眠${f1(R.now.sleep)}時間、歩数${fmt(R.now.steps)}歩です。${P?`${V?"前回":"その前の同じ日数"}は睡眠${f1(P.sleep)}時間、歩数${fmt(P.steps)}歩でした。`:""}</p><table class="lt"><tr><th></th><th>${V?"今回":"この期間"}<span>（${R.to-R.from+1}日）</span></th><th>${V?"前回":"その前"}<span>${P?`（${R.plen}日）`:""}</span></th><th>ふだん<span>（4か月）</span></th></tr>
      <tr><td>睡眠</td><td class="num">${f1(R.now.sleep)}時間<small>${R.now.sR[0]}〜${R.now.sR[1]}</small></td><td class="num">${P?`${f1(P.sleep)}時間<small>${P.sR[0]}〜${P.sR[1]}</small>`:"—"}</td><td class="num">${f1(USUAL.sleep)}時間</td></tr>
      <tr><td>中途覚醒</td><td class="num">${f1(R.now.wakes)}回</td><td class="num">${P?f1(P.wakes)+"回":"—"}</td><td class="num">${f1(USUAL.wakes)}回</td></tr>
@@ -762,7 +792,7 @@ function sections(R,o={}){
      :o.withPoint?`<p class="lead">ひとことを残した日は${words.length}日です。</p><p class="note" style="margin-top:2px">原文は「記録した日」の一覧に気分と並べて載せています。</p>`
      :`<p class="lead">ひとことを残した日は${words.length}日です。</p><ul class="words">${words.map(d=>`<li>「${esc(d.word)}」<span>${mds(d.date)}　${MOODS[d.mood]}</span></li>`).join("")}</ul>`}</div>`,
    ask:`<div class="sec"><h3>診察で伝えたいこと<span class="tag">本人が選択</span></h3>${asks.length?`<ul style="padding-left:18px;font-size:13px;line-height:1.9">${asks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:'<p class="lead">診察で伝えたいことは選んでいません。</p>'}</div>`,
-   long:`<div class="sec"><h3>直近4か月の空白</h3><p class="lead">${(n=>n?`直近4か月に2日以上の空白が${n}回ありました。`:"直近4か月に2日以上の空白はありませんでした。")(GAPS.filter(x=>x.s>=W4).length)}</p><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。この欄は制度申請の資料として書き出せる予定です（設計案）。</p></div>`
+   long:`<div class="sec"><h3>直近4か月の空白</h3><p class="lead">${(n=>n?`直近4か月に2日以上の空白が${n}回ありました。`:"直近4か月に2日以上の空白はありませんでした。")(GAPS.filter(x=>x.s>=W4).length)}</p><table><tr><th>期間</th><th>続いた日数</th><th>記録を再開するまで</th></tr>${GAPS.filter(x=>x.s>=W4).map(x=>`<tr><td>${mds(days[x.s].date)}〜${mds(days[x.e].date)}</td><td class="num">${x.len}日</td><td class="num">${x.resume!=null?x.resume+"日":"—"}</td></tr>`).join("")}</table><p class="note">2日以上アプリの操作がなかった期間を数えています。制度申請などで長い期間が必要なときは、上の「全期間」か「期間を指定」でレポートを作れます。</p></div>`
   };
 }
 const DISC=`<p class="disc">このレポートは、本人の記録と端末データを時系列に整理したものです。診断・評価・治療の提案は含みません。判断は医師が行います。数値はルールで計算し、文章は決まった型に数値を当てはめて作っています。</p>`;
@@ -785,17 +815,11 @@ function renderRep(){
   <button class="btn g" onclick="openFamily()">家族・支援者と共有する範囲を決める ›</button>
   <p class="hint" style="text-align:center">見せるかどうかと、見せる範囲はあなたが決めます。</p>`;
 }
-const SKEL=`<section class="card" role="status" aria-label="レポートを読み込んでいます"><div class="sk" style="height:22px;width:55%"></div><div class="sk" style="height:12px;width:80%;margin-top:10px"></div>
-  <div class="sk" style="height:78px;margin-top:16px;border-radius:14px"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div></div>
-  <div class="sk" style="height:14px;width:40%;margin-top:22px"></div><div class="sk" style="height:12px;margin-top:10px"></div><div class="sk" style="height:12px;width:90%;margin-top:8px"></div><div class="sk" style="height:84px;margin-top:12px"></div></section>`;
 let skT,repSeen=false;
-/* スケルトンはページを開いてから最初の1回だけ。2回目からはすぐに中身を出す */
+/* レポートはいつもすぐに中身を出す（読み込み中の仮の表示は使わない） */
 function renderRepEnter(){
   const el=document.getElementById("s-rep");clearTimeout(skT);el.classList.remove("ready");
-  repSeen=true;renderRep();return;
-  repSeen=true;
-  el.innerHTML=SKEL;
-  skT=setTimeout(()=>{if(state.tab!=="rep")return;renderRep();void el.offsetWidth;el.classList.add("ready");setTimeout(()=>el.classList.remove("ready"),300)},800);
+  repSeen=true;renderRep();
 }
 const cbx=(on,js)=>`<span class="cb"><input type="checkbox" ${on?"checked":""} onchange="${js}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3L15 6.5"/></svg></span>`;
 const SHARE_ITEMS=[["point","要点と日数"],["gap","空白の期間"],["life","眠りと活動"],["words","本人のことば"],["ask","診察で伝えたいこと"],["long","直近4か月の空白"]];
@@ -1061,6 +1085,9 @@ function pkFire(){if(!pkOk()){pkArm(PK_FIRST);return}
 function pkHide(){clearTimeout(pkH);document.getElementById("peek").hidden=true;document.getElementById("peekImg").removeAttribute("src");if(pkURL){URL.revokeObjectURL(pkURL);pkURL=null}}
 function pkStop(){clearTimeout(pkT);pkT=null;pkHide()}
 function pkKick(){if(pkT)pkArm(pkWait(PK_FIRST))}
+/* Esc で、いちばん上に開いている画面を閉じる */
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const v=id=>{const el=document.getElementById(id);return el&&!el.hidden};
+  if(v("show"))closeShow();else if(v("personOv"))closePerson();else if(v("familyOv"))closeFamily();else if(v("shareOv"))closeShare()});
 for(const ev of["pointerdown","keydown","wheel","touchstart"])document.addEventListener(ev,pkKick,{capture:true,passive:true});
 document.addEventListener("scroll",pkKick,{capture:true,passive:true});
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
