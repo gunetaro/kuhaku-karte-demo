@@ -341,8 +341,8 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
     <div class="rest" id="rest" hidden onclick="if(!event.target.closest('button'))ghostSkip()">
       <div class="ghost" id="ghost" aria-hidden="true"><img id="ghostImg" alt="" width="240" height="240"></div>
       <span class="rdate" id="restDate">11/30</span>
-      <div class="rtext"><h2>「書かない」を<br>受け取りました。</h2>
-      <p>今日は記録しないことを選んだ日として残ります。<br>理由は要りません。<br><br>眠りや歩数は端末が預かっています。<br>残したくなったら、ここに戻ってきてください。</p></div>
+      <div class="rtext"><h2 id="restH">「書かない」を<br>受け取りました。</h2>
+      <p id="restP">今日は記録しないことを選んだ日として残ります。<br>理由は要りません。<br><br>眠りや歩数は端末が預かっています。<br>残したくなったら、ここに戻ってきてください。</p></div>
       <button class="btn g" style="margin-top:24px;width:auto" onclick="closeRest()">閉じる</button>
     </div>
 
@@ -984,34 +984,41 @@ function saveRec(){
   document.querySelectorAll("#recCard button,#recCard textarea").forEach(e=>e.disabled=true);
   setTimeout(()=>{saving=false;saveRecNow()},800);
 }
-function saveRecNow(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();toast("残しました")}
-function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();layerIn(document.getElementById("rest"));ghostShow()}
+function saveRecNow(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();
+  restText("rec",t.mood);layerIn(document.getElementById("rest"));ghostShow("rec",t.mood)}
+/* 受け取り画面の文：書かないとき／記録したとき */
+const REST_SKIP=[document.getElementById("restH").innerHTML,document.getElementById("restP").innerHTML];
+function restText(kind,m){const h=document.getElementById("restH"),p=document.getElementById("restP");
+  if(kind==="rec"){h.innerHTML=`「${MOODS[m]}」で<br>残しました。`;p.innerHTML="今日の記録として残ります。<br>あとから選び直せます。"}else{h.innerHTML=REST_SKIP[0];p.innerHTML=REST_SKIP[1]}}
+function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();restText("skip");layerIn(document.getElementById("rest"));ghostShow("skip")}
 function closeRest(){ghostStop();renderToday();layerOut(document.getElementById("rest"))}
 /* おばけ：5本の中から毎回1本を選ぶ（直前と同じものは避ける）。1回だけ再生し、字幕まで見せたら横へ帰っていく。
    動画は ghost/ の別ファイル。ページを開いて少ししてから読み込み、最初の表示を重くしない */
 const GH_N=5,GH_PLAY=5100,GH=[];let ghLast=-1,ghT=[],ghURL=null,ghWebp=null;
-const ghPath=(k,ext)=>`ghost/g0${k+1}.${ext}`;
+const ghPath=(k,ext,kind)=>`ghost/${kind==="rec"?"r":"g"}0${k+1}.${ext}`;const GR=[];
 (function(){const i=new Image();i.onload=()=>{ghWebp=i.width>0};i.onerror=()=>{ghWebp=false};
   i.src="data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";})();
-function ghPreload(){for(let k=0;k<GH_N;k++){const e=GH[k]={};
-  fetch(ghPath(k,"webp")).then(r=>r.ok?r.blob():null).then(b=>{e.webp=b}).catch(()=>{});
-  const s=new Image();s.src=ghPath(k,"png");}}
+function ghPreload(){for(const kind of["skip","rec"])for(let k=0;k<GH_N;k++){const e=(kind==="rec"?GR:GH)[k]={};
+  fetch(ghPath(k,"webp",kind)).then(r=>r.ok?r.blob():null).then(b=>{e.webp=b}).catch(()=>{});
+  const s=new Image();s.src=ghPath(k,"png",kind);}}
 setTimeout(ghPreload,1200);
 function ghostStop(){ghT.forEach(clearTimeout);ghT=[];if(ghURL){URL.revokeObjectURL(ghURL);ghURL=null}}
-function ghostShow(){
+function ghostShow(kind,mood){
   ghostStop();const box=document.getElementById("ghost"),img=document.getElementById("ghostImg");
-  let k;do{k=Math.floor(Math.random()*GH_N)}while(GH_N>1&&k===ghLast);ghLast=k;
+  let k,list;
+  if(kind==="rec"){k=4-mood;list=GR}  /* いい→r01 … かなりつらい→r05 */
+  else{do{k=Math.floor(Math.random()*GH_N)}while(GH_N>1&&k===ghLast);ghLast=k;list=GH}
   box.className="ghost";img.removeAttribute("src");void img.offsetWidth;
-  const e=GH[k]||{},anim=!RM.matches&&ghWebp!==false;
-  if(!anim){img.src=ghPath(k,"png");box.className="ghost still";return}
+  const e=list[k]||{},anim=!RM.matches&&ghWebp!==false;
+  if(!anim){img.src=ghPath(k,"png",kind);box.className="ghost still";return}
   /* 同じ動画でも毎回最初から再生されるよう、そのたびに新しいURLを作る */
-  if(e.webp){ghURL=URL.createObjectURL(e.webp);img.src=ghURL}else img.src=ghPath(k,"webp")+"?t="+Date.now();
-  box.className="ghost in";
-  ghT.push(setTimeout(ghostLeave,GH_PLAY));
+  if(e.webp){ghURL=URL.createObjectURL(e.webp);img.src=ghURL}else img.src=ghPath(k,"webp",kind)+"?t="+Date.now();
+  box.className="ghost in"+(kind==="rec"?" self":"");
+  if(kind!=="rec")ghT.push(setTimeout(ghostLeave,GH_PLAY));
 }
 function ghostLeave(){const box=document.getElementById("ghost");if(!box.classList.contains("in"))return;box.className="ghost in leave"}
 /* 画面を押すと、途中を飛ばして帰っていくところへ進む */
-function ghostSkip(){const box=document.getElementById("ghost");if(box.classList.contains("in")&&!box.classList.contains("leave")){ghT.forEach(clearTimeout);ghT=[];ghostLeave()}}
+function ghostSkip(){const box=document.getElementById("ghost");if(box.classList.contains("in")&&!box.classList.contains("leave")){if(box.classList.contains("self")){ghostStop();box.className="ghost";return}ghT.forEach(clearTimeout);ghT=[];ghostLeave()}}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
 function addAsk(el){const v=el.value.trim();if(v){state.asks.push({t:v,on:true});renderRep()}}
 function resetDemo(){undoToday();state.people=PEOPLE0();state.pi=0;state.asks=ASKS0.map(t=>({t,on:false}));state.range="2w";state.month=calMonth0();state.sel=TI;state.gapView=null;go("today");toast("最初の状態に戻しました")}
