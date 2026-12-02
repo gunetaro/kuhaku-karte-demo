@@ -100,6 +100,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .btn{display:block;width:100%;border-radius:14px;padding:13px;font-weight:700;font-size:15px;text-align:center}
 .btn.p{background:var(--navy);color:#fff}
 .btn.p:disabled{background:#b9c0dc}
+/* 「これで残す」を押したあと：中身をチェックの印に変える（線を描くだけで回さない） */
+.btn.p.saved,.btn.p.saved:disabled{background:var(--navy);display:grid;place-items:center;padding:0}
+.chkmk{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:chkDraw .32s ease-out .05s forwards}
+@keyframes chkDraw{to{stroke-dashoffset:0}}
 .btn.o{border:1.5px solid var(--navy);color:var(--navy);background:#fff;margin-top:8px}
 .btn.g{color:var(--sub);font-weight:500;font-size:13px;padding:10px}
 .done{display:flex;align-items:center;gap:12px}
@@ -157,6 +161,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .seg button{flex:1;border-radius:99px;padding:7px;font-size:13px;color:var(--sub)}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--navy);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 svg.ch{display:block;width:100%;height:auto;overflow:visible}
+/* 記録の有無の棒：最初の1回だけ下から伸ばす。1週ごとの棒は積み上げたまま底（y=40）から、2週間の棒は1本ずつ */
+.grow-w rect{transform-box:view-box;transform-origin:0 40px;animation:barGrow .7s cubic-bezier(.2,.8,.2,1) both}
+.grow-s rect:not([fill="var(--band)"]){transform-box:fill-box;transform-origin:50% 100%;animation:barGrow .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes barGrow{from{transform:scaleY(0)}}
 
 /* レポート */
 .rep-h{border-bottom:2px solid var(--navy);padding-bottom:10px;margin-bottom:12px}
@@ -255,8 +263,9 @@ button.kx{text-align:left;width:100%;cursor:pointer;border:1px solid var(--line)
 .pmain{flex:1;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
 .pname{font-size:15px;font-weight:700;color:var(--navy)}
 .psub{font-size:12px;color:var(--sub);line-height:1.5}
-.sw{width:50px;height:30px;border-radius:99px;background:#d9dce6;position:relative;flex:none;transition:background .2s}
-.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+/* トグル：ease-in-out で0.2秒 */
+.sw{width:50px;height:30px;border-radius:99px;background:#d9dce6;position:relative;flex:none;transition:background .2s ease-in-out}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s ease-in-out}
 .sw[aria-checked="true"]{background:var(--navy)}
 .sw[aria-checked="true"] i{transform:translateX(20px)}
 .pin{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px;margin-top:4px;color:var(--ink);background:#fafbfd}
@@ -546,7 +555,7 @@ function renderToday(){
     <div class="moods" role="group" aria-label="今日の感じ">${MOODS.map((m,k)=>`<button class="mood" aria-pressed="${state.mood===k}" onclick="pickMood(${k})">${m}</button>`).join("")}</div>
     <div style="margin-top:14px;font-size:14px;font-weight:700;color:var(--navy)">ひとこと<span class="tag">なくてもいい</span></div>
     <textarea id="word" rows="2" placeholder="昼に少しだけ外に出た、など" oninput="state.word=this.value">${state.word||""}</textarea>
-    <button class="btn p" style="margin-top:12px" ${state.mood==null?"disabled":""} onclick="saveRec()">これで残す</button>
+    <button class="btn p" id="saveBtn" style="margin-top:12px" ${state.mood==null?"disabled":""} onclick="saveRec()">これで残す</button>
     <button class="btn o" onclick="saveSkip()">今日は書かない</button>
     <p class="hint" style="text-align:center;margin-top:10px">何もしなくても、今日は残ります。</p>`
    :`<div class="done">${mk(t.status)}<div><div class="title2">${t.status==="rec"?`今日は「${MOODS[t.mood]}」で残しました`:"今日は書かないことを選びました"}</div>${t.word?`<p class="hint" style="margin-top:2px">「${esc(t.word)}」</p>`:""}</div></div><button class="btn g" style="margin-top:6px" onclick="undoToday()">選び直す</button>`;
@@ -581,7 +590,7 @@ function renderToday(){
 /* ===== 画面：からだ ===== */
 function renderBody(){
   const r=state.range==="all"?[0,TI]:state.range==="4m"?[W4,TI]:[TI-13,TI],longR=state.range!=="2w";
-  const chart=(k,title,unit,color,light,min,max,ticks,fu,note)=>`<section class="card" id="ch-${k}"><div class="card-h"><div class="title2">${title}</div><div class="more">ふだん ${fu(USUAL[k])}${unit}</div></div>${lineChart({from:r[0],to:r[1],key:k,color,light,min,max,ticks,showMA:longR,label:title})}${note?`<p class="note">${note}</p>`:""}</section>`;
+  const chart=(k,title,unit,color,light,min,max,ticks,fu,note)=>`<section class="card" id="ch-${k}"><div class="card-h"><div class="title2">${title}</div><div class="more">ふだん <span class="num" data-cu="${k}">${fu(USUAL[k])}</span>${unit}</div></div>${(CUF[k]=fu,"")}${lineChart({from:r[0],to:r[1],key:k,color,light,min,max,ticks,showMA:longR,label:title})}${note?`<p class="note">${note}</p>`:""}</section>`;
   const rd=v=>Math.round(v);
   document.getElementById("s-body").innerHTML=`
   <div class="h1">からだ</div>
@@ -598,6 +607,18 @@ function renderBody(){
   ${chart("hrv","夜間HRV","ms","#5a8f86","#c9dfdb",20,72,[30,50,70],rd,"HRVは日によって大きく変わります。ほかの値と並べて見てください。")}
   <p class="note" style="margin:0 6px">${longR?"細い線は日ごと、太い線は7日の移動平均です。":"点は日ごとの値です。"}ふだんは直近4か月の中央値です。今日の歩数は途中のため線に入れていません。</p>`;
   if(state.focus){const el=document.getElementById("ch-"+state.focus);state.focus=null;if(el)setTimeout(()=>el.scrollIntoView({block:"center"}),0)}
+  if(!bodyPlayed){bodyPlayed=true;if(!RM.matches)playBody(longR)}
+}
+/* からだを最初に表示したときの1回だけ：「ふだん」の数値を数え上げ、記録の有無の棒を下から伸ばす（0.7秒）。
+   期間の切り替えやタブの行き来では再生しない。reduced-motion では最後の状態をすぐに出す */
+const CUF={};let bodyPlayed=false;
+function playBody(longR){
+  const sv=document.querySelector("#s-body .card svg.ch");if(sv)sv.classList.add(longR?"grow-w":"grow-s");
+  const els=[...document.querySelectorAll("#s-body [data-cu]")],t0=performance.now(),D=700;
+  const step=now=>{const p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
+    els.forEach(el=>{if(!el.isConnected)return;const k=el.dataset.cu;el.textContent=CUF[k](p<1?USUAL[k]*e:USUAL[k])});
+    if(p<1&&els.some(el=>el.isConnected))requestAnimationFrame(step)};
+  els.forEach(el=>el.textContent=CUF[el.dataset.cu](0));requestAnimationFrame(step);
 }
 
 /* ===== 画面：カレンダー ===== */
@@ -808,9 +829,13 @@ function renderSet(){
 }
 /* 共有する相手の行（設定とレポートのシートで共通）。名前と役割が同じ語のときはバッジを出さない */
 const peopleRows=()=>state.people.map((p,i)=>`<div class="prow"><button class="pmain" onclick="openPerson(${i})"><span class="pname">${esc(p.name)}${p.name!==p.role?`<span class="tag">${p.role}</span>`:""}</span><span class="psub">${p.on?"共有中："+scopeText(p):"共有していません"}</span></button>
-      <button class="sw" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}との共有" onclick="togglePerson(${i})"><i></i></button></div>`).join("");
+      <button class="sw" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}との共有" onclick="togglePerson(${i},this)"><i></i></button></div>`).join("");
 function refreshPeople(){renderSet();const f=document.getElementById("familyList");if(f&&!document.getElementById("familyOv").hidden)f.innerHTML=peopleRows()}
-function togglePerson(i){const p=state.people[i];p.on=!p.on;refreshPeople();toast(p.on?`${p.name}との共有を始めました`:`${p.name}との共有を止めました`)}
+/* 押したスイッチをその場で切り替えてから（0.2秒の動き）、一覧を描き直す */
+let swT;
+function togglePerson(i,btn){const p=state.people[i];p.on=!p.on;clearTimeout(swT);
+  if(btn&&!RM.matches){btn.setAttribute("aria-checked",String(p.on));swT=setTimeout(refreshPeople,220)}else refreshPeople();
+  toast(p.on?`${p.name}との共有を始めました`:`${p.name}との共有を止めました`)}
 function setPersonName(i,v){const p=state.people[i];p.name=v.trim()||p.name;document.getElementById("personT").textContent=`${p.name}に見せる範囲`;refreshPeople()}
 /* レポートの「家族・支援者と共有する範囲を決める」：主治医に見せると同じく下からシートを出す */
 function openFamily(){
@@ -929,7 +954,17 @@ function goNow(k,focus){
   if(!focus){const s=document.getElementById("s-"+k);s.scrollTop=0;window.scrollTo(0,0);requestAnimationFrame(()=>{if(state.tab===k&&!state.focus)s.scrollTop=0})}
 }
 function pickMood(k){state.mood=k;const ta=document.getElementById("word");state.word=ta?ta.value:state.word;renderToday();document.getElementById("recCard").scrollIntoView({block:"nearest"})}
-function saveRec(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();toast("残しました")}
+/* 「これで残す」：ボタンの中身がチェックの印に変わり、合計0.8秒ほどで「残しました」の表示に移る。回る動きは入れない */
+let saving=false;
+function saveRec(){
+  if(saving)return;const b=document.getElementById("saveBtn");const ta=document.getElementById("word");if(ta)state.word=ta.value;
+  if(!b||RM.matches){saveRecNow();return}
+  saving=true;b.style.height=b.offsetHeight+"px";b.classList.add("saved");b.setAttribute("aria-label","残しています");
+  b.innerHTML='<svg class="chkmk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  document.querySelectorAll("#recCard button,#recCard textarea").forEach(e=>e.disabled=true);
+  setTimeout(()=>{saving=false;saveRecNow()},800);
+}
+function saveRecNow(){const t=today();t.status="rec";t.mood=state.mood;t.word=(state.word||"").trim()||null;GAPS=findGaps();renderToday();toast("残しました")}
 function saveSkip(){const t=today();t.status="skip";t.mood=null;t.word=null;GAPS=findGaps();layerIn(document.getElementById("rest"))}
 function closeRest(){renderToday();layerOut(document.getElementById("rest"))}
 function undoToday(){const t=today();t.status="today";t.mood=null;t.word=null;state.mood=null;state.word="";renderToday()}
