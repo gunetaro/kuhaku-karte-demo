@@ -332,10 +332,12 @@ html[data-vt=pop]::view-transition-new(pane){animation:.26s ease both vtInL}
 /* 印刷：「主治医に見せる」画面だけを出す（PDFで保存するときだけ html に printing を付ける） */
 @media print{
   html.printing,html.printing body{height:auto!important;background:#fff!important}
-  html.printing .aside,html.printing .screen,html.printing .tabs,html.printing .ov,html.printing .rest,html.printing .toast,html.printing #show button,html.printing .fbar,html.printing #show>.hint{display:none!important}
+  html.printing .aside,html.printing .screen,html.printing .tabs,html.printing .ov,html.printing .rest,html.printing .toast,html.printing #show>button,html.printing .fbar,html.printing #show>.hint{display:none!important}
   html.printing .stage,html.printing .phone{display:block!important;height:auto!important;width:auto!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:#fff!important}
   html.printing #show{position:static!important;overflow:visible!important;animation:none!important;transform:none!important;padding:0!important}
   html.printing .point{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html.printing #show svg.ch{max-width:520px}
+  html.printing .kx .tri{display:none}
 }
 </style>
 </head>
@@ -735,7 +737,8 @@ function spreadData(g){
 }
 /* 記録の有無を色の濃さのマス目で描く。横＝週（日曜はじまり）、縦＝曜日。期間の外の日はマスを描かない。
    19週（約4か月）を超えるときは、19週ずつ段を分けて下に並べ、マスが小さくなりすぎないようにする */
-const HEAT={rec:["var(--navy)",""],skip:["var(--skip)",""],none:["#eceef4","#d5d9e6"],today:["#fff","#b8bdd0"]};
+/* 紫の濃さだけで3段階に分ける：記録した日がいちばん濃く、書かない日が中くらい、記録がない日がいちばん薄い */
+const HEAT={rec:["#463c9a",""],skip:["#a69de0",""],none:["#efedf8","#d8d4ee"],today:["#fff","#b8b3e2"]};
 function heatMap(from,to){
   const C=15,S=12,L=18,T=15,MAXC=19,d0=days[from].date,off=d0.getDay(),weeks=Math.ceil((to-from+1+off)/7),
     cols=Math.min(weeks,MAXC),rows=Math.ceil(weeks/MAXC),BH=T+7*C+10,W=L+cols*C+14,H=rows*BH-10;
@@ -749,7 +752,7 @@ function heatMap(from,to){
   for(let r=0;r<rows;r++)["日","","火","","木","","土"].forEach((w,k)=>{if(w)lab+=`<text x="${L-5}" y="${r*BH+T+k*C+9.5}" font-size="9" fill="#9aa0b2" text-anchor="end">${w}</text>`});
   return`<figure class="heat"><div class="cap">${md(days[from].date)}〜${md(days[to].date)}の記録の有無（1マスが1日）</div>
     <svg viewBox="0 0 ${W} ${H}" style="max-width:${W*1.25}px" role="img" aria-label="${md(days[from].date)}から${md(days[to].date)}までの記録の有無。記録した日${c.rec}日、書かない日${c.skip}日、記録がない日${c.none}日">${lab}${o}</svg>
-    <ul class="hl"><li><i style="background:var(--navy)"></i>記録した日</li><li><i style="background:var(--skip)"></i>書かない日</li><li><i style="background:#eceef4;box-shadow:inset 0 0 0 1px #d5d9e6"></i>記録がない日（アプリを開かなかった日）</li></ul>
+    <ul class="hl"><li><i style="background:#463c9a"></i>記録した日（濃い）</li><li><i style="background:#a69de0"></i>書かない日（中くらい）</li><li><i style="background:#efedf8;box-shadow:inset 0 0 0 1px #d8d4ee"></i>記録がない日（薄い）：アプリを開かなかった日</li></ul>
     <p class="hn">色が薄い日が、アプリを開かなかった日です。</p></figure>`;
 }
 /* 記録の有無の凡例（3つの画面で共通）。strip＝レポートの図、dots＝丸の並び */
@@ -850,15 +853,16 @@ function openShow(opt){
   closeShare();const R=reportData(),S=sections(R,{words:state.share.words,withPoint:state.share.point});
   const el=document.getElementById("show");
   el.innerHTML=`<div class="fbar"><span class="ft">主治医に見せる画面</span>${opt&&opt.print?'<button onclick="doPrint()">印刷・PDF</button>':""}<button onclick="closeShow()">閉じる</button></div>
-   ${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。</p>':""}<div class="rep-h"><h2>${repTitle()}</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
+   ${opt&&opt.print?'<p class="hint" style="margin-bottom:10px">「印刷・PDF」を押すと、印刷の画面から PDF として保存できます。印刷の画面が出ないときは、ブラウザの共有メニューから「プリント」を選んでください。LINE や X の中で開いたページでは印刷できないことがあるので、Safari や Chrome で開き直してください。</p>':""}<div class="rep-h"><h2>${repTitle()}</h2><p>${md(days[R.from].date)}〜${md(days[R.to].date)}（${R.to-R.from+1}日間）　本人が選んだ範囲を表示しています</p></div>
    ${SHARE_ITEMS.filter(([k])=>state.share[k]).map(([k])=>S[k]).join("")}${DISC}
    <button class="btn p" style="margin-top:16px" onclick="closeShow()">閉じる</button>`;
   fullIn(el);
+  /* 見せる画面が開いている間は、どこから印刷しても（ボタンでも、ブラウザの共有メニューの「プリント」でも）この画面だけが出るようにする */
+  document.documentElement.classList.add("printing");
 }
 /* PDFで保存する：見せる画面を開き、上の「印刷・PDF」を押したときだけ印刷の画面を出す */
 function savePdf(){if(typeof window.print!=="function"){pdfOff();return}openShow({print:true})}
-function doPrint(){const de=document.documentElement,off=()=>{de.classList.remove("printing");removeEventListener("afterprint",off)};
-  de.classList.add("printing");addEventListener("afterprint",off);try{window.print()}catch(e){pdfOff()}setTimeout(off,1500)}
+function doPrint(){document.documentElement.classList.add("printing");try{window.print()}catch(e){pdfOff()}}
 function pdfOff(){const b=document.getElementById("pdfBtn");b.disabled=true;b.style.opacity=".45";document.getElementById("pdfNote").hidden=false}
 
 /* ===== 画面：設定（家族・支援者との共有） ===== */
@@ -921,7 +925,7 @@ function openPerson(i){
 }
 function closePerson(){layerOut(document.getElementById("personOv"))}
 function fullIn(el){clearTimeout(el._t);el.classList.remove("out","in");el.hidden=false;el.scrollTop=0;if(!RM.matches){void el.offsetWidth;el.classList.add("in")}}
-function closeShow(){const el=document.getElementById("show");clearTimeout(el._t);el.classList.remove("in");if(RM.matches){el.hidden=true;return}el.classList.add("out");el._t=setTimeout(()=>{el.hidden=true;el.classList.remove("out")},230)}
+function closeShow(){document.documentElement.classList.remove("printing");const el=document.getElementById("show");clearTimeout(el._t);el.classList.remove("in");if(RM.matches){el.hidden=true;return}el.classList.add("out");el._t=setTimeout(()=>{el.hidden=true;el.classList.remove("out")},230)}
 function previewPerson(){
   const p=state.people[state.pi];closePerson();
   const el=document.getElementById("show"),from=di(PREV_VISIT)+1,S=sections(reportData(),{words:p.scope.words,withPoint:p.scope.report});
